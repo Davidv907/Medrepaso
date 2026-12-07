@@ -2,10 +2,6 @@
   "use strict";
 
   var STORAGE_KEY = "medrepaso_v1";
-  var VALID_MARKS = {
-    recordado: true,
-    repasar: true
-  };
 
   function createEmptyStore() {
     return {
@@ -23,7 +19,7 @@
   }
 
   function normalizeMarca(marca) {
-    if (typeof marca === "string" && VALID_MARKS[marca]) {
+    if (marca === "recordado" || marca === "repasar") {
       return marca;
     }
     return null;
@@ -53,7 +49,7 @@
   }
 
   function normalizeTarjetaRecord(item) {
-    var normalized = {
+    return {
       id: item.id,
       temaId: item.temaId,
       pregunta: item.pregunta,
@@ -64,30 +60,78 @@
       creadoEn: typeof item.creadoEn === "string" ? item.creadoEn : new Date().toISOString(),
       actualizadoEn: typeof item.actualizadoEn === "string" ? item.actualizadoEn : new Date().toISOString()
     };
-    return normalized;
   }
 
-  function readStore() {
+  /**
+   * Lee el almacenamiento sin descartar silenciosamente datos ilegibles.
+   * Un navegador nuevo (raw === null) devuelve ok: true con listas vacías.
+   * Si falla la lectura o el contenido es ilegible, devuelve ok: false para
+   * impedir que futuras mutaciones sobrescriban los datos originales.
+   */
+  function readStoreSafe() {
+    var raw;
     try {
-      var raw = global.localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        return createEmptyStore();
-      }
+      raw = global.localStorage.getItem(STORAGE_KEY);
+    } catch (_error) {
+      return {
+        ok: false,
+        error: "read_error",
+        store: createEmptyStore()
+      };
+    }
+
+    if (raw === null) {
+      return {
+        ok: true,
+        error: null,
+        store: createEmptyStore()
+      };
+    }
+
+    try {
       var parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.temas)) {
-        return createEmptyStore();
+      if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        Array.isArray(parsed) ||
+        !Array.isArray(parsed.temas) ||
+        (parsed.tarjetas !== undefined && !Array.isArray(parsed.tarjetas)) ||
+        (parsed.version !== undefined && parsed.version !== 1) ||
+        !parsed.temas.every(isValidTemaRecord) ||
+        (Array.isArray(parsed.tarjetas) && !parsed.tarjetas.every(isValidTarjetaRecord))
+      ) {
+        return {
+          ok: false,
+          error: "corrupt_data",
+          store: createEmptyStore()
+        };
       }
+
       var tarjetasValidas = Array.isArray(parsed.tarjetas)
         ? parsed.tarjetas.filter(isValidTarjetaRecord).map(normalizeTarjetaRecord)
         : [];
+      var idsTemas = new Set(parsed.temas.map(function (tema) { return tema.id; }));
+      var idsTarjetas = new Set(tarjetasValidas.map(function (tarjeta) { return tarjeta.id; }));
+      if (idsTemas.size !== parsed.temas.length || idsTarjetas.size !== tarjetasValidas.length ||
+          tarjetasValidas.some(function (tarjeta) { return !idsTemas.has(tarjeta.temaId); })) {
+        return { ok: false, error: "corrupt_data", store: createEmptyStore() };
+      }
 
       return {
-        version: 1,
-        temas: parsed.temas.filter(isValidTemaRecord),
-        tarjetas: tarjetasValidas
+        ok: true,
+        error: null,
+        store: {
+          version: 1,
+          temas: parsed.temas.filter(isValidTemaRecord),
+          tarjetas: tarjetasValidas
+        }
       };
     } catch (_error) {
-      return createEmptyStore();
+      return {
+        ok: false,
+        error: "corrupt_data",
+        store: createEmptyStore()
+      };
     }
   }
 
@@ -100,19 +144,42 @@
     }
   }
 
+  function getStorageStatus() {
+    var result = readStoreSafe();
+    return {
+      ok: result.ok,
+      error: result.error
+    };
+  }
+
+  function readSnapshot() {
+    var result = readStoreSafe();
+    return {
+      ok: result.ok,
+      error: result.error,
+      temas: result.store.temas.slice(),
+      tarjetas: result.store.tarjetas.slice()
+    };
+  }
+
   function getTemas() {
-    return readStore().temas.slice();
+    return readStoreSafe().store.temas.slice();
   }
 
   function getTemaById(id) {
-    var temas = readStore().temas;
+    var temas = readStoreSafe().store.temas;
     return temas.find(function (tema) {
       return tema.id === id;
     }) || null;
   }
 
   function createTema(datos) {
-    var store = readStore();
+    var readResult = readStoreSafe();
+    if (!readResult.ok) {
+      return null;
+    }
+
+    var store = readResult.store;
     var nowIso = new Date().toISOString();
     var nuevoTema = {
       id: generarId("tema"),
@@ -131,7 +198,12 @@
   }
 
   function updateTema(id, datos) {
-    var store = readStore();
+    var readResult = readStoreSafe();
+    if (!readResult.ok) {
+      return null;
+    }
+
+    var store = readResult.store;
     var index = store.temas.findIndex(function (tema) {
       return tema.id === id;
     });
@@ -158,7 +230,12 @@
   }
 
   function deleteTema(id) {
-    var store = readStore();
+    var readResult = readStoreSafe();
+    if (!readResult.ok) {
+      return false;
+    }
+
+    var store = readResult.store;
     var siguientesTemas = store.temas.filter(function (tema) {
       return tema.id !== id;
     });
@@ -175,23 +252,28 @@
   }
 
   function getTarjetas() {
-    return readStore().tarjetas.slice();
+    return readStoreSafe().store.tarjetas.slice();
   }
 
   function getTarjetasByTema(temaId) {
-    return readStore().tarjetas.filter(function (tarjeta) {
+    return readStoreSafe().store.tarjetas.filter(function (tarjeta) {
       return tarjeta.temaId === temaId;
     });
   }
 
   function getTarjetasPendientes() {
-    return readStore().tarjetas.filter(function (tarjeta) {
+    return readStoreSafe().store.tarjetas.filter(function (tarjeta) {
       return tarjeta.ultimaMarca === "repasar";
     });
   }
 
   function createTarjeta(temaId, datos) {
-    var store = readStore();
+    var readResult = readStoreSafe();
+    if (!readResult.ok) {
+      return null;
+    }
+
+    var store = readResult.store;
     var existeTema = store.temas.some(function (tema) {
       return tema.id === temaId;
     });
@@ -221,7 +303,12 @@
   }
 
   function updateTarjeta(id, datos) {
-    var store = readStore();
+    var readResult = readStoreSafe();
+    if (!readResult.ok) {
+      return null;
+    }
+
+    var store = readResult.store;
     var index = store.tarjetas.findIndex(function (tarjeta) {
       return tarjeta.id === id;
     });
@@ -256,7 +343,12 @@
       return null;
     }
 
-    var store = readStore();
+    var readResult = readStoreSafe();
+    if (!readResult.ok) {
+      return null;
+    }
+
+    var store = readResult.store;
     var index = store.tarjetas.findIndex(function (tarjeta) {
       return tarjeta.id === id;
     });
@@ -287,7 +379,12 @@
   }
 
   function deleteTarjeta(id) {
-    var store = readStore();
+    var readResult = readStoreSafe();
+    if (!readResult.ok) {
+      return false;
+    }
+
+    var store = readResult.store;
     var siguientes = store.tarjetas.filter(function (tarjeta) {
       return tarjeta.id !== id;
     });
@@ -301,6 +398,8 @@
   }
 
   global.MedRepasoStorage = {
+    getStorageStatus: getStorageStatus,
+    readSnapshot: readSnapshot,
     getTemas: getTemas,
     getTemaById: getTemaById,
     createTema: createTema,
