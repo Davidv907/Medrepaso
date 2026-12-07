@@ -76,3 +76,9 @@ Se añadieron pruebas de primera carga, conservación de datos existentes, persi
 Las 16 pruebas de `node --test storage.test.cjs references.test.cjs` pasaron. Se comprobó la sintaxis de los cuatro archivos JavaScript y la correspondencia entre los 105 identificadores HTML y sus referencias, sin duplicados ni identificadores ausentes.
 
 En Edge local, Inicio mostró 4 temas / 14 tarjetas / 0 pendientes. El repaso rápido abrió la tarjeta 1 de 14 con la respuesta oculta. Al revelarla se mostró el contenido y el enlace correcto a OpenStax; Debo repasarlo avanzó a la tarjeta 2 con respuesta oculta y generó 1 pendiente. Al revelar y resolver el pendiente, y después recargar, quedaron 4 / 14 / 0. A 360 px se revisaron Inicio y la tarjeta revelada con su fuente enlazada y ambos botones de autoevaluación: permanecieron dentro del ancho disponible.
+
+### Banco verificado en la dirección pública
+
+La actualización se publicó en `main` (commit `1402af7`). En una ventana InPrivate nueva se abrió https://davidv907.github.io/Medrepaso/ sin iniciar sesión y se observaron 4 temas y 14 tarjetas. Se practicó la primera tarjeta con respuesta inicialmente oculta; su enlace abrió efectivamente el capítulo 28.2 de OpenStax en otra pestaña. Debo repasarlo generó 1 pendiente y avanzó a la segunda tarjeta con respuesta oculta. Se resolvió ese pendiente mediante Mostrar respuesta y Lo recordé. Tras recargar, Inicio conservó 4 temas, 14 tarjetas y 0 pendientes, sin duplicar el banco.
+
+La ventana privada de prueba se cerró y se dejó la aplicación pública abierta en Edge normal. Los 10 archivos de la actualización del Escritorio coincidieron por SHA-256 con la copia de trabajo. La prueba del teléfono físico sigue siendo una comprobación que debe realizar David después de recargar la página actualizada.
