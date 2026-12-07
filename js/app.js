@@ -7,8 +7,10 @@
   var goButtons = Array.prototype.slice.call(document.querySelectorAll("[data-go]"));
   var viewSections = Array.prototype.slice.call(document.querySelectorAll(".view-section[data-view]"));
 
+  var btnRepasoRapido = document.getElementById("btn-repaso-rapido");
   var inicioTotalTemas = document.getElementById("inicio-total-temas");
   var inicioTotalTarjetas = document.getElementById("inicio-total-tarjetas");
+  var inicioTotalPendientes = document.getElementById("inicio-total-pendientes");
   var inicioListaTemas = document.getElementById("inicio-lista-temas");
 
   var temaForm = document.getElementById("tema-form");
@@ -47,6 +49,41 @@
   var btnCancelarEdicionTarjeta = document.getElementById("btn-cancelar-edicion-tarjeta");
   var listaTarjetas = document.getElementById("lista-tarjetas");
 
+  var practicaConfig = document.getElementById("practica-config");
+  var practicaFiltroAsignatura = document.getElementById("practica-filtro-asignatura");
+  var practicaFiltroTema = document.getElementById("practica-filtro-tema");
+  var practicaDisponiblesTexto = document.getElementById("practica-disponibles-texto");
+  var btnEmpezarPractica = document.getElementById("btn-empezar-practica");
+  var practicaEstadoVacio = document.getElementById("practica-estado-vacio");
+  var practicaVacioTitulo = document.getElementById("practica-vacio-titulo");
+  var practicaVacioTexto = document.getElementById("practica-vacio-texto");
+  var btnPracticaLimpiarFiltros = document.getElementById("btn-practica-limpiar-filtros");
+
+  var practicaSesion = document.getElementById("practica-sesion");
+  var practicaTarjetaAsignatura = document.getElementById("practica-tarjeta-asignatura");
+  var practicaTarjetaTema = document.getElementById("practica-tarjeta-tema");
+  var practicaUltimaMarca = document.getElementById("practica-ultima-marca");
+  var practicaProgreso = document.getElementById("practica-progreso");
+  var btnSalirPractica = document.getElementById("btn-salir-practica");
+  var practicaPregunta = document.getElementById("practica-pregunta");
+  var practicaBloqueRevelar = document.getElementById("practica-bloque-revelar");
+  var btnMostrarRespuesta = document.getElementById("btn-mostrar-respuesta");
+  var practicaBloqueRespuesta = document.getElementById("practica-bloque-respuesta");
+  var practicaRespuesta = document.getElementById("practica-respuesta");
+  var practicaReferencia = document.getElementById("practica-referencia");
+  var practicaError = document.getElementById("practica-error");
+  var practicaBloqueEvaluacion = document.getElementById("practica-bloque-evaluacion");
+  var btnMarcarRecordado = document.getElementById("btn-marcar-recordado");
+  var btnMarcarRepasar = document.getElementById("btn-marcar-repasar");
+
+  var practicaResumen = document.getElementById("practica-resumen");
+  var practicaResumenContexto = document.getElementById("practica-resumen-contexto");
+  var practicaResumenTotal = document.getElementById("practica-resumen-total");
+  var practicaResumenRecordadas = document.getElementById("practica-resumen-recordadas");
+  var practicaResumenRepasar = document.getElementById("practica-resumen-repasar");
+  var btnRepetirPractica = document.getElementById("btn-repetir-practica");
+  var btnNuevaSeleccionPractica = document.getElementById("btn-nueva-seleccion-practica");
+
   var dialogEliminar = document.getElementById("modal-confirmar-eliminar");
   var dialogTitulo = document.getElementById("modal-eliminar-titulo");
   var dialogDescripcion = document.getElementById("modal-eliminar-descripcion");
@@ -62,7 +99,17 @@
     editingTarjetaId: null,
     pendingDeleteType: null,
     pendingDeleteId: null,
-    lastDeleteTrigger: null
+    lastDeleteTrigger: null,
+    practica: {
+      modo: "config",
+      asignaturaFiltro: "",
+      temaIdFiltro: "",
+      cola: [],
+      indice: 0,
+      respuestaRevelada: false,
+      recordadas: 0,
+      repasar: 0
+    }
   };
 
   function anunciar(mensaje) {
@@ -166,6 +213,16 @@
       return texto;
     }
     return texto.slice(0, maximo - 1).trimEnd() + "…";
+  }
+
+  function obtenerInfoUltimaMarca(ultimaMarca) {
+    if (ultimaMarca === "recordado") {
+      return { texto: "Última marca: Lo recordé", clase: "is-recordado" };
+    }
+    if (ultimaMarca === "repasar") {
+      return { texto: "Última marca: Debo repasarlo", clase: "is-repasar" };
+    }
+    return { texto: "Sin practicar", clase: "" };
   }
 
   function cambiarVista(nombreVista) {
@@ -409,9 +466,291 @@
     inputTarjetaPregunta.focus();
   }
 
+  function obtenerAsignaturasUnicas(temas) {
+    var vistas = {};
+    var lista = [];
+    temas.forEach(function (tema) {
+      if (!vistas[tema.asignatura]) {
+        vistas[tema.asignatura] = true;
+        lista.push(tema.asignatura);
+      }
+    });
+    return lista.sort(function (a, b) {
+      return a.localeCompare(b, "es");
+    });
+  }
+
+  function obtenerTarjetasFiltradasPractica(asignatura, temaId) {
+    var temasOrdenados = ordenarTemasPorFecha(storage.getTemas());
+    var ordenTema = {};
+    var temasPorId = {};
+
+    temasOrdenados.forEach(function (tema, index) {
+      temasPorId[tema.id] = tema;
+      ordenTema[tema.id] = index;
+    });
+
+    var filtradas = storage.getTarjetas().filter(function (tarjeta) {
+      var tema = temasPorId[tarjeta.temaId];
+      if (!tema) {
+        return false;
+      }
+      if (temaId) {
+        return tarjeta.temaId === temaId;
+      }
+      if (asignatura) {
+        return tema.asignatura === asignatura;
+      }
+      return true;
+    });
+
+    return filtradas.sort(function (a, b) {
+      var ordA = ordenTema[a.temaId];
+      var ordB = ordenTema[b.temaId];
+      if (ordA !== ordB) {
+        return ordA - ordB;
+      }
+      return (a.creadoEn || "").localeCompare(b.creadoEn || "");
+    });
+  }
+
+  function renderFiltrosPractica(temasOrdenados, todasTarjetas) {
+    var asignaturas = obtenerAsignaturasUnicas(temasOrdenados);
+    if (state.practica.asignaturaFiltro && asignaturas.indexOf(state.practica.asignaturaFiltro) === -1) {
+      state.practica.asignaturaFiltro = "";
+    }
+
+    practicaFiltroAsignatura.innerHTML = "";
+    var opcionTodasAsig = document.createElement("option");
+    opcionTodasAsig.value = "";
+    opcionTodasAsig.textContent = "Todas";
+    practicaFiltroAsignatura.appendChild(opcionTodasAsig);
+
+    asignaturas.forEach(function (asig) {
+      var opt = document.createElement("option");
+      opt.value = asig;
+      opt.textContent = asig;
+      practicaFiltroAsignatura.appendChild(opt);
+    });
+    practicaFiltroAsignatura.value = state.practica.asignaturaFiltro;
+
+    var temasParaFiltro = temasOrdenados.filter(function (tema) {
+      return !state.practica.asignaturaFiltro || tema.asignatura === state.practica.asignaturaFiltro;
+    });
+
+    var existeTemaFiltro = temasParaFiltro.some(function (tema) {
+      return tema.id === state.practica.temaIdFiltro;
+    });
+    if (state.practica.temaIdFiltro && !existeTemaFiltro) {
+      state.practica.temaIdFiltro = "";
+    }
+
+    practicaFiltroTema.innerHTML = "";
+    var opcionTodosTemas = document.createElement("option");
+    opcionTodosTemas.value = "";
+    opcionTodosTemas.textContent = "Todos";
+    practicaFiltroTema.appendChild(opcionTodosTemas);
+
+    temasParaFiltro.forEach(function (tema) {
+      var opt = document.createElement("option");
+      opt.value = tema.id;
+      opt.textContent = state.practica.asignaturaFiltro
+        ? tema.nombre
+        : tema.nombre + " (" + tema.asignatura + ")";
+      practicaFiltroTema.appendChild(opt);
+    });
+    practicaFiltroTema.value = state.practica.temaIdFiltro;
+
+    var disponibles = obtenerTarjetasFiltradasPractica(
+      state.practica.asignaturaFiltro,
+      state.practica.temaIdFiltro
+    );
+    var cantidad = disponibles.length;
+
+    practicaDisponiblesTexto.textContent =
+      "Tarjetas disponibles: " + formatearConteo(cantidad, "tarjeta", "tarjetas");
+    btnEmpezarPractica.textContent = "Empezar práctica (" + cantidad + ")";
+    btnEmpezarPractica.disabled = cantidad === 0;
+
+    if (todasTarjetas.length === 0) {
+      practicaEstadoVacio.hidden = false;
+      practicaVacioTitulo.textContent = "No hay tarjetas para practicar";
+      practicaVacioTexto.textContent =
+        "Crea primero un tema y añade al menos una tarjeta en «Mis temas».";
+      btnPracticaLimpiarFiltros.hidden = true;
+    } else if (cantidad === 0) {
+      practicaEstadoVacio.hidden = false;
+      practicaVacioTitulo.textContent = "No hay tarjetas en esta selección";
+      practicaVacioTexto.textContent =
+        "La asignatura o tema seleccionado aún no tiene tarjetas. Cambia el filtro o añade tarjetas desde «Mis temas».";
+      btnPracticaLimpiarFiltros.hidden = false;
+    } else {
+      practicaEstadoVacio.hidden = true;
+    }
+  }
+
+  function renderPanelesPractica(temasOrdenados, todasTarjetas) {
+    renderFiltrosPractica(temasOrdenados, todasTarjetas);
+
+    if (state.practica.modo === "sesion") {
+      var tarjetaActual = state.practica.cola[state.practica.indice];
+      var temaActual = tarjetaActual ? storage.getTemaById(tarjetaActual.temaId) : null;
+
+      if (!tarjetaActual || !temaActual) {
+        state.practica.modo = "config";
+      } else {
+        practicaConfig.hidden = true;
+        practicaResumen.hidden = true;
+        practicaSesion.hidden = false;
+
+        practicaTarjetaAsignatura.textContent = temaActual.asignatura;
+        practicaTarjetaTema.textContent = temaActual.nombre;
+
+        var infoMarca = obtenerInfoUltimaMarca(tarjetaActual.ultimaMarca);
+        practicaUltimaMarca.textContent = infoMarca.texto;
+        practicaUltimaMarca.className = "mark-badge" + (infoMarca.clase ? " " + infoMarca.clase : "");
+
+        practicaProgreso.textContent =
+          "Tarjeta " + (state.practica.indice + 1) + " de " + state.practica.cola.length;
+        practicaPregunta.textContent = tarjetaActual.pregunta;
+        practicaRespuesta.textContent = tarjetaActual.respuesta;
+        practicaReferencia.textContent = tarjetaActual.referencia;
+
+        var revelada = state.practica.respuestaRevelada;
+        practicaBloqueRevelar.hidden = revelada;
+        practicaBloqueRespuesta.hidden = !revelada;
+        practicaBloqueEvaluacion.hidden = !revelada;
+        return;
+      }
+    }
+
+    if (state.practica.modo === "resumen") {
+      practicaConfig.hidden = true;
+      practicaSesion.hidden = true;
+      practicaResumen.hidden = false;
+
+      var totalSesion = state.practica.cola.length;
+      practicaResumenTotal.textContent = String(totalSesion);
+      practicaResumenRecordadas.textContent = String(state.practica.recordadas);
+      practicaResumenRepasar.textContent = String(state.practica.repasar);
+      practicaResumenContexto.textContent = describirSeleccionPractica(
+        state.practica.asignaturaFiltro,
+        state.practica.temaIdFiltro
+      );
+      return;
+    }
+
+    practicaConfig.hidden = false;
+    practicaSesion.hidden = true;
+    practicaResumen.hidden = true;
+  }
+
+  function describirSeleccionPractica(asignatura, temaId) {
+    if (temaId) {
+      var tema = storage.getTemaById(temaId);
+      if (tema) {
+        return "Tema practicado: " + tema.nombre + " (" + tema.asignatura + ").";
+      }
+    }
+    if (asignatura) {
+      return "Asignatura practicada: " + asignatura + ".";
+    }
+    return "Selección practicada: todas las asignaturas y temas.";
+  }
+
+  function iniciarSesionPractica(asignatura, temaId) {
+    var cola = obtenerTarjetasFiltradasPractica(asignatura, temaId);
+    state.practica.asignaturaFiltro = asignatura;
+    state.practica.temaIdFiltro = temaId;
+    ocultarFeedback(practicaError);
+
+    if (cola.length === 0) {
+      state.practica.modo = "config";
+      state.practica.cola = [];
+      state.practica.indice = 0;
+      state.practica.respuestaRevelada = false;
+      renderTodo();
+      cambiarVista("practicar");
+      practicaFiltroAsignatura.focus();
+      return;
+    }
+
+    state.practica.modo = "sesion";
+    state.practica.cola = cola;
+    state.practica.indice = 0;
+    state.practica.respuestaRevelada = false;
+    state.practica.recordadas = 0;
+    state.practica.repasar = 0;
+
+    renderTodo();
+    cambiarVista("practicar");
+    btnMostrarRespuesta.focus();
+  }
+
+  function practicarDesdeAccesoDirecto(asignatura, temaId) {
+    iniciarSesionPractica(asignatura, temaId);
+  }
+
+  function revelarRespuestaPractica() {
+    if (state.practica.modo !== "sesion") {
+      return;
+    }
+    state.practica.respuestaRevelada = true;
+    ocultarFeedback(practicaError);
+    renderTodo();
+    btnMarcarRecordado.focus();
+  }
+
+  function autoevaluarTarjetaActual(marca) {
+    if (state.practica.modo !== "sesion" || !state.practica.respuestaRevelada) {
+      return;
+    }
+
+    var tarjetaActual = state.practica.cola[state.practica.indice];
+    if (!tarjetaActual) {
+      return;
+    }
+
+    ocultarFeedback(practicaError);
+    var actualizada = storage.marcarTarjeta(tarjetaActual.id, marca);
+    if (!actualizada) {
+      practicaError.textContent =
+        "No se pudo guardar tu autoevaluación en este navegador. Intenta nuevamente.";
+      practicaError.hidden = false;
+      anunciar("Error al guardar la autoevaluación.");
+      return;
+    }
+
+    state.practica.cola[state.practica.indice] = actualizada;
+    if (marca === "recordado") {
+      state.practica.recordadas += 1;
+    } else {
+      state.practica.repasar += 1;
+    }
+
+    state.practica.indice += 1;
+    state.practica.respuestaRevelada = false;
+
+    if (state.practica.indice >= state.practica.cola.length) {
+      state.practica.modo = "resumen";
+      renderTodo();
+      anunciar("Sesión de práctica completada.");
+      btnRepetirPractica.focus();
+    } else {
+      renderTodo();
+      anunciar("Autoevaluación guardada. Siguiente tarjeta.");
+      btnMostrarRespuesta.focus();
+    }
+  }
+
   function renderInicio(temasOrdenados, todasTarjetas, conteoPorTema) {
+    var totalPendientes = todasTarjetas.filter(function (tarjeta) {
+      return tarjeta.ultimaMarca === "repasar";
+    }).length;
+
     inicioTotalTemas.textContent = String(temasOrdenados.length);
     inicioTotalTarjetas.textContent = String(todasTarjetas.length);
+    inicioTotalPendientes.textContent = String(totalPendientes);
     inicioListaTemas.innerHTML = "";
 
     if (temasOrdenados.length === 0) {
@@ -466,15 +805,25 @@
       var acciones = document.createElement("div");
       acciones.className = "topic-actions";
 
+      var btnPracticar = document.createElement("button");
+      btnPracticar.type = "button";
+      btnPracticar.className = "btn btn-primary btn-sm";
+      btnPracticar.textContent = "Practicar";
+      btnPracticar.setAttribute("aria-label", "Practicar tarjetas de " + tema.nombre);
+      btnPracticar.addEventListener("click", function () {
+        practicarDesdeAccesoDirecto(tema.asignatura, tema.id);
+      });
+
       var btnTarjetas = document.createElement("button");
       btnTarjetas.type = "button";
-      btnTarjetas.className = "btn btn-primary btn-sm";
+      btnTarjetas.className = "btn btn-secondary btn-sm";
       btnTarjetas.textContent = "Tarjetas";
       btnTarjetas.setAttribute("aria-label", "Abrir tarjetas de " + tema.nombre);
       btnTarjetas.addEventListener("click", function () {
         abrirTarjetasDeTema(tema.id);
       });
 
+      acciones.appendChild(btnPracticar);
       acciones.appendChild(btnTarjetas);
 
       item.appendChild(info);
@@ -545,9 +894,18 @@
       var acciones = document.createElement("div");
       acciones.className = "topic-actions";
 
+      var btnPracticar = document.createElement("button");
+      btnPracticar.type = "button";
+      btnPracticar.className = "btn btn-primary btn-sm";
+      btnPracticar.textContent = "Practicar";
+      btnPracticar.setAttribute("aria-label", "Practicar tarjetas del tema " + tema.nombre);
+      btnPracticar.addEventListener("click", function () {
+        practicarDesdeAccesoDirecto(tema.asignatura, tema.id);
+      });
+
       var btnTarjetas = document.createElement("button");
       btnTarjetas.type = "button";
-      btnTarjetas.className = "btn btn-primary btn-sm";
+      btnTarjetas.className = "btn btn-secondary btn-sm";
       btnTarjetas.textContent = "Tarjetas";
       btnTarjetas.setAttribute("aria-label", "Gestionar tarjetas del tema " + tema.nombre);
       btnTarjetas.addEventListener("click", function () {
@@ -572,6 +930,7 @@
         abrirConfirmacionEliminar("tema", tema, btnEliminar);
       });
 
+      acciones.appendChild(btnPracticar);
       acciones.appendChild(btnTarjetas);
       acciones.appendChild(btnEditar);
       acciones.appendChild(btnEliminar);
@@ -632,6 +991,14 @@
         card.classList.add("is-editing");
       }
 
+      var metaTarjeta = document.createElement("div");
+      metaTarjeta.className = "topic-meta";
+      var infoMarca = obtenerInfoUltimaMarca(tarjeta.ultimaMarca);
+      var badgeMarca = document.createElement("span");
+      badgeMarca.className = "mark-badge" + (infoMarca.clase ? " " + infoMarca.clase : "");
+      badgeMarca.textContent = infoMarca.texto;
+      metaTarjeta.appendChild(badgeMarca);
+
       var bloquePregunta = document.createElement("div");
       bloquePregunta.className = "study-card-block";
       var labelPregunta = document.createElement("p");
@@ -689,6 +1056,7 @@
       acciones.appendChild(btnEditar);
       acciones.appendChild(btnEliminar);
 
+      card.appendChild(metaTarjeta);
       card.appendChild(bloquePregunta);
       card.appendChild(bloqueRespuesta);
       card.appendChild(bloqueReferencia);
@@ -705,6 +1073,7 @@
     renderInicio(temasOrdenados, todasTarjetas, conteoPorTema);
     renderListaTemas(temasOrdenados, conteoPorTema);
     renderVistaTarjetas();
+    renderPanelesPractica(temasOrdenados, todasTarjetas);
   }
 
   function abrirConfirmacionEliminar(tipo, item, triggerButton) {
@@ -784,6 +1153,9 @@
         state.selectedTemaId = null;
         salirModoEdicionTarjeta();
       }
+      if (state.practica.temaIdFiltro === idEliminar) {
+        state.practica.temaIdFiltro = "";
+      }
 
       cerrarConfirmacionEliminar(false);
 
@@ -821,6 +1193,11 @@
       if (destino !== "tarjetas") {
         salirModoEdicionTarjeta();
       }
+      if (destino === "practicar") {
+        state.practica.modo = "config";
+        ocultarFeedback(practicaError);
+        renderTodo();
+      }
       cambiarVista(destino);
     });
   });
@@ -828,11 +1205,20 @@
   goButtons.forEach(function (btn) {
     btn.addEventListener("click", function () {
       var destino = btn.getAttribute("data-go");
+      if (destino === "practicar") {
+        state.practica.modo = "config";
+        ocultarFeedback(practicaError);
+        renderTodo();
+      }
       cambiarVista(destino);
       if (destino === "temas") {
         inputTemaNombre.focus();
       }
     });
+  });
+
+  btnRepasoRapido.addEventListener("click", function () {
+    practicarDesdeAccesoDirecto("", "");
   });
 
   btnVolverTemas.addEventListener("click", function () {
@@ -841,6 +1227,60 @@
     state.selectedTemaId = null;
     cambiarVista("temas");
     inputTemaNombre.focus();
+  });
+
+  practicaFiltroAsignatura.addEventListener("change", function () {
+    state.practica.asignaturaFiltro = practicaFiltroAsignatura.value;
+    state.practica.temaIdFiltro = "";
+    renderTodo();
+  });
+
+  practicaFiltroTema.addEventListener("change", function () {
+    state.practica.temaIdFiltro = practicaFiltroTema.value;
+    renderTodo();
+  });
+
+  btnPracticaLimpiarFiltros.addEventListener("click", function () {
+    state.practica.asignaturaFiltro = "";
+    state.practica.temaIdFiltro = "";
+    renderTodo();
+    practicaFiltroAsignatura.focus();
+  });
+
+  btnEmpezarPractica.addEventListener("click", function () {
+    iniciarSesionPractica(state.practica.asignaturaFiltro, state.practica.temaIdFiltro);
+  });
+
+  btnSalirPractica.addEventListener("click", function () {
+    state.practica.modo = "config";
+    state.practica.respuestaRevelada = false;
+    ocultarFeedback(practicaError);
+    renderTodo();
+    practicaFiltroAsignatura.focus();
+  });
+
+  btnMostrarRespuesta.addEventListener("click", function () {
+    revelarRespuestaPractica();
+  });
+
+  btnMarcarRecordado.addEventListener("click", function () {
+    autoevaluarTarjetaActual("recordado");
+  });
+
+  btnMarcarRepasar.addEventListener("click", function () {
+    autoevaluarTarjetaActual("repasar");
+  });
+
+  btnRepetirPractica.addEventListener("click", function () {
+    iniciarSesionPractica(state.practica.asignaturaFiltro, state.practica.temaIdFiltro);
+  });
+
+  btnNuevaSeleccionPractica.addEventListener("click", function () {
+    state.practica.modo = "config";
+    state.practica.respuestaRevelada = false;
+    ocultarFeedback(practicaError);
+    renderTodo();
+    practicaFiltroAsignatura.focus();
   });
 
   [

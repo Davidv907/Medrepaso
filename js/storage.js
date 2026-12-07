@@ -2,6 +2,10 @@
   "use strict";
 
   var STORAGE_KEY = "medrepaso_v1";
+  var VALID_MARKS = {
+    recordado: true,
+    repasar: true
+  };
 
   function createEmptyStore() {
     return {
@@ -16,6 +20,13 @@
       return global.crypto.randomUUID();
     }
     return (prefijo || "id") + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+  }
+
+  function normalizeMarca(marca) {
+    if (typeof marca === "string" && VALID_MARKS[marca]) {
+      return marca;
+    }
+    return null;
   }
 
   function isValidTemaRecord(item) {
@@ -41,6 +52,21 @@
     );
   }
 
+  function normalizeTarjetaRecord(item) {
+    var normalized = {
+      id: item.id,
+      temaId: item.temaId,
+      pregunta: item.pregunta,
+      respuesta: item.respuesta,
+      referencia: item.referencia,
+      ultimaMarca: normalizeMarca(item.ultimaMarca),
+      ultimaPracticaEn: typeof item.ultimaPracticaEn === "string" ? item.ultimaPracticaEn : null,
+      creadoEn: typeof item.creadoEn === "string" ? item.creadoEn : new Date().toISOString(),
+      actualizadoEn: typeof item.actualizadoEn === "string" ? item.actualizadoEn : new Date().toISOString()
+    };
+    return normalized;
+  }
+
   function readStore() {
     try {
       var raw = global.localStorage.getItem(STORAGE_KEY);
@@ -52,7 +78,7 @@
         return createEmptyStore();
       }
       var tarjetasValidas = Array.isArray(parsed.tarjetas)
-        ? parsed.tarjetas.filter(isValidTarjetaRecord)
+        ? parsed.tarjetas.filter(isValidTarjetaRecord).map(normalizeTarjetaRecord)
         : [];
 
       return {
@@ -158,6 +184,12 @@
     });
   }
 
+  function getTarjetasPendientes() {
+    return readStore().tarjetas.filter(function (tarjeta) {
+      return tarjeta.ultimaMarca === "repasar";
+    });
+  }
+
   function createTarjeta(temaId, datos) {
     var store = readStore();
     var existeTema = store.temas.some(function (tema) {
@@ -175,6 +207,8 @@
       pregunta: datos.pregunta.trim(),
       respuesta: datos.respuesta.trim(),
       referencia: datos.referencia.trim(),
+      ultimaMarca: null,
+      ultimaPracticaEn: null,
       creadoEn: nowIso,
       actualizadoEn: nowIso
     };
@@ -203,6 +237,8 @@
       pregunta: datos.pregunta.trim(),
       respuesta: datos.respuesta.trim(),
       referencia: datos.referencia.trim(),
+      ultimaMarca: normalizeMarca(actual.ultimaMarca),
+      ultimaPracticaEn: actual.ultimaPracticaEn || null,
       creadoEn: actual.creadoEn || new Date().toISOString(),
       actualizadoEn: new Date().toISOString()
     };
@@ -212,6 +248,42 @@
       return null;
     }
     return actualizada;
+  }
+
+  function marcarTarjeta(id, marca) {
+    var marcaValida = normalizeMarca(marca);
+    if (!marcaValida) {
+      return null;
+    }
+
+    var store = readStore();
+    var index = store.tarjetas.findIndex(function (tarjeta) {
+      return tarjeta.id === id;
+    });
+
+    if (index === -1) {
+      return null;
+    }
+
+    var actual = store.tarjetas[index];
+    var nowIso = new Date().toISOString();
+    var marcada = {
+      id: actual.id,
+      temaId: actual.temaId,
+      pregunta: actual.pregunta,
+      respuesta: actual.respuesta,
+      referencia: actual.referencia,
+      ultimaMarca: marcaValida,
+      ultimaPracticaEn: nowIso,
+      creadoEn: actual.creadoEn || nowIso,
+      actualizadoEn: actual.actualizadoEn || nowIso
+    };
+
+    store.tarjetas[index] = marcada;
+    if (!writeStore(store)) {
+      return null;
+    }
+    return marcada;
   }
 
   function deleteTarjeta(id) {
@@ -236,8 +308,10 @@
     deleteTema: deleteTema,
     getTarjetas: getTarjetas,
     getTarjetasByTema: getTarjetasByTema,
+    getTarjetasPendientes: getTarjetasPendientes,
     createTarjeta: createTarjeta,
     updateTarjeta: updateTarjeta,
+    marcarTarjeta: marcarTarjeta,
     deleteTarjeta: deleteTarjeta
   };
 })(window);
