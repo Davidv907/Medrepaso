@@ -5,6 +5,9 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 const code = fs.readFileSync(path.join(__dirname, 'js/storage.js'), 'utf8');
+const catalogWindow = {};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'js/starter-data.js'), 'utf8'), { window: catalogWindow });
+const starter = catalogWindow.MedRepasoStarterData;
 
 function browser(raw = null) {
   const disk = { raw, blocked: false, readBlocked: false };
@@ -150,4 +153,77 @@ test('solo se aceptan las dos marcas de autoevaluación previstas', () => {
   const before = env.disk.raw;
   assert.equal(store.marcarTarjeta(c.id, 'toString'), null);
   assert.equal(env.disk.raw, before);
+});
+
+test('el banco inicial deja 4 temas, 14 tarjetas con fuentes y ninguna marca o fecha ficticia', () => {
+  const env = browser();
+  const store = env.reload();
+  const result = store.ensureStarterContent(starter);
+  assert.equal(result.ok, true);
+  assert.equal(store.getTemas().length, 4);
+  assert.equal(store.getTarjetas().length, 14);
+  assert.equal(store.getTarjetasPendientes().length, 0);
+  assert.ok(store.getTemas().every(t => t.fechaParcial === ''));
+  assert.ok(store.getTarjetas().every(c => c.pregunta && c.respuesta && /https:\/\//.test(c.referencia)));
+  const before = env.disk.raw;
+  assert.equal(env.reload().ensureStarterContent(starter).addedTarjetas, 0);
+  assert.equal(env.disk.raw, before);
+});
+
+test('la actualización conserva temas, respuestas y marcas del estudiante', () => {
+  const env = browser();
+  let store = env.reload();
+  const ownTopic = store.createTema(topic('Mi tema'));
+  const ownCard = store.createTarjeta(ownTopic.id, card('Mi pregunta'));
+  store.marcarTarjeta(ownCard.id, 'repasar');
+  store.ensureStarterContent(starter);
+  store = env.reload();
+  assert.equal(store.getTemas().length, 5);
+  assert.equal(store.getTarjetas().length, 15);
+  assert.equal(store.getTarjetasPendientes()[0].id, ownCard.id);
+  assert.equal(store.getTarjetasByTema(ownTopic.id)[0].pregunta, 'Mi pregunta');
+});
+
+test('editar o eliminar el banco no se revierte al recargar y guardar otros datos', () => {
+  const env = browser();
+  let store = env.reload();
+  store.ensureStarterContent(starter);
+  store.updateTarjeta('inicial-epi-1', card('Mi redacción editada'));
+  store.marcarTarjeta('inicial-epi-1', 'repasar');
+  store.deleteTarjeta('inicial-epi-2');
+  store.deleteTema('inicial-inmunidad');
+  store.createTema(topic('Nuevo tema'));
+  store = env.reload();
+  store.ensureStarterContent(starter);
+  assert.equal(store.getTarjetas().length, 9);
+  assert.equal(store.getTarjetasByTema('inicial-epitelio')[0].pregunta, 'Mi redacción editada');
+  assert.equal(store.getTarjetasPendientes().length, 1);
+  assert.equal(store.getTemaById('inicial-inmunidad'), null);
+  assert.equal(store.getTarjetas().some(c => c.id === 'inicial-epi-2'), false);
+});
+
+test('si falla cargar el banco se conserva el contenido original y se puede reintentar', () => {
+  const env = browser();
+  let store = env.reload();
+  store.createTema(topic('Conservar'));
+  const before = env.disk.raw;
+  env.disk.blocked = true;
+  assert.equal(store.ensureStarterContent(starter).error, 'write_error');
+  assert.equal(env.disk.raw, before);
+  env.disk.blocked = false;
+  store = env.reload();
+  assert.equal(store.ensureStarterContent(starter).ok, true);
+  assert.equal(store.getTemas().length, 5);
+  assert.equal(store.getTarjetas().length, 14);
+});
+
+test('el banco no reemplaza contenido ilegible ni permite catálogos inconsistentes', () => {
+  const raw = '{datos ilegibles';
+  const corrupt = browser(raw);
+  assert.equal(corrupt.reload().ensureStarterContent(starter).error, 'corrupt_data');
+  assert.equal(corrupt.disk.raw, raw);
+  const env = browser();
+  const invalid = { version: 1, temas: [], tarjetas: [starter.tarjetas[0]] };
+  assert.equal(env.reload().ensureStarterContent(invalid).error, 'invalid_catalog');
+  assert.equal(env.disk.raw, null);
 });

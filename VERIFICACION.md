@@ -55,6 +55,24 @@ Las nueve pruebas de `node --test storage.test.cjs` pasan. La comprobación de l
 
 ## Publicación y límites
 
-Falta registrar el despliegue y repetir un recorrido desde su dirección pública. La comprobación en un teléfono físico está pendiente. La aplicación no sincroniza datos entre dispositivos o navegadores.
+GitHub Pages se activó desde `main`, carpeta raíz. Dirección pública: **https://davidv907.github.io/Medrepaso/**. GitHub mostró «Your site is live at» y se abrió la app en una ventana InPrivate de Edge sin iniciar sesión.
+
+En la dirección pública se creó un tema y una tarjeta, se recargó y se conservaron ambos (contadores 1/1/0), se practicó con respuesta oculta y revelación de respuesta/referencia, se marcó Debo repasarlo y apareció 1 pendiente. Al resolverlo con Lo recordé quedaron 1 tema, 1 tarjeta y 0 pendientes. Al eliminar el tema de prueba también desapareció su tarjeta. La ventana privada de prueba se cerró al terminar.
+
+Los archivos de la app del Escritorio se compararon por SHA-256 con la versión terminada: HTML, CSS, ambos JavaScript, README, registro y pruebas coincidieron. El documento Word original del PRD se conserva junto a la carpeta de la aplicación.
+
+David confirmó que la página abre en su teléfono y reportó que faltaba contenido de estudio. El recorrido completo en ese teléfono aún no está confirmado. La aplicación no sincroniza datos entre dispositivos o navegadores.
 
 Este registro describe fallas y pruebas de esta construcción individual. No afirma que correspondan a las tres fallas de la actividad de octubre ni supone una aprobación del profesor para el nuevo PRD.
+
+## Actualización: contenido inicial con referencias
+
+Se preparó un banco de 4 temas y 14 tarjetas de Morfología, Embriología e Inmunología. Cada tarjeta contiene pregunta, respuesta breve y referencia enlazada. Las fuentes son OpenStax Anatomy and Physiology 2e (§4.2, §4.3 y §28.2) y NIH / NIGMS (What Is the Immune System?, 2023), consultadas el 6 de diciembre de 2026.
+
+Las fechas de parcial quedan por definir y las tarjetas comienzan sin autoevaluaciones. El banco se añade con una sola escritura y una marca de versión: conserva el contenido previo y no repone las tarjetas que el estudiante decida eliminar. Los fallos de lectura o escritura no reemplazan los datos guardados. Los enlaces se crean como elementos DOM con protocolos HTTP(S); el texto del usuario no se interpreta como HTML.
+
+Se añadieron pruebas de primera carga, conservación de datos existentes, persistencia de ediciones y eliminaciones, reintento tras escritura fallida, rechazo de datos ilegibles y representación segura de referencias. La comprobación de la actualización en la página pública se registra después de su publicación.
+
+Las 16 pruebas de `node --test storage.test.cjs references.test.cjs` pasaron. Se comprobó la sintaxis de los cuatro archivos JavaScript y la correspondencia entre los 105 identificadores HTML y sus referencias, sin duplicados ni identificadores ausentes.
+
+En Edge local, Inicio mostró 4 temas / 14 tarjetas / 0 pendientes. El repaso rápido abrió la tarjeta 1 de 14 con la respuesta oculta. Al revelarla se mostró el contenido y el enlace correcto a OpenStax; Debo repasarlo avanzó a la tarjeta 2 con respuesta oculta y generó 1 pendiente. Al revelar y resolver el pendiente, y después recargar, quedaron 4 / 14 / 0. A 360 px se revisaron Inicio y la tarjeta revelada con su fuente enlazada y ambos botones de autoevaluación: permanecieron dentro del ancho disponible.

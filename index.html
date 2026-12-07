@@ -61,9 +61,9 @@
           <div class="card hero-card">
             <div class="hero-text">
               <p class="eyebrow">Organización previa al parcial</p>
-              <h1 id="titulo-inicio">Reúne tus temas y tarjetas de estudio</h1>
+              <h1 id="titulo-inicio">Repasa Medicina, una tarjeta a la vez</h1>
               <p class="lead">
-                Organiza tus temas de Morfología, Embriología, Inmunología u otras asignaturas con la fecha de cada parcial y redacta tus tarjetas con pregunta, respuesta y referencia del material de clase.
+                Empieza con las tarjetas de Morfología, Embriología e Inmunología. También puedes crear tus temas, añadir la fecha real de tus parciales y escribir tarjetas a partir de tu material de clase.
               </p>
               <div class="hero-actions">
                 <button type="button" id="btn-repaso-rapido" class="btn btn-primary">
@@ -75,6 +75,19 @@
               </div>
             </div>
           </div>
+
+          <details class="card sources-card">
+            <summary>Contenido inicial y fuentes de consulta</summary>
+            <p>La primera carga incorpora 4 temas y 14 tarjetas. Puedes editarlos o eliminarlos. Sus fechas de parcial están por definir y los pendientes se forman según tu autoevaluación.</p>
+            <p>Son resúmenes de conceptos básicos para comenzar a practicar; puedes ampliarlos con tus apuntes. Cada tarjeta incluye su referencia. Las fuentes originales están en inglés:</p>
+            <ul>
+              <li><a href="https://openstax.org/books/anatomy-and-physiology-2e/pages/4-2-epithelial-tissue" target="_blank" rel="noopener noreferrer">OpenStax, Anatomy and Physiology 2e — Tejido epitelial (§4.2)</a></li>
+              <li><a href="https://openstax.org/books/anatomy-and-physiology-2e/pages/4-3-connective-tissue-supports-and-protects" target="_blank" rel="noopener noreferrer">OpenStax — Tejido conectivo y cartílago (§4.3)</a></li>
+              <li><a href="https://openstax.org/books/anatomy-and-physiology-2e/pages/28-2-embryonic-development" target="_blank" rel="noopener noreferrer">OpenStax — Desarrollo embrionario (§28.2)</a></li>
+              <li><a href="https://www.nigms.nih.gov/biobeat/2023/12/what-is-the-immune-system" target="_blank" rel="noopener noreferrer">NIH / NIGMS — What Is the Immune System? (2023)</a></li>
+            </ul>
+            <p>Las referencias del banco se consultaron el 6 de diciembre de 2026. La aplicación no verifica automáticamente las tarjetas que añadas o edites.</p>
+          </details>
 
           <section class="summary-section" aria-labelledby="titulo-resumen">
             <h2 id="titulo-resumen" class="section-heading">Resumen de estudio</h2>
@@ -261,7 +274,7 @@
                 </div>
 
                 <div class="form-group">
-                  <label for="tarjeta-referencia">Referencia del material de clase</label>
+                  <label for="tarjeta-referencia">Fuente o referencia</label>
                   <input
                     id="tarjeta-referencia"
                     name="referencia"
@@ -382,7 +395,7 @@
                 </div>
 
                 <div class="study-card-block">
-                  <p class="study-card-label">Referencia del material de clase</p>
+                  <p class="study-card-label">Fuente o referencia</p>
                   <p id="practica-referencia" class="study-card-reference"></p>
                 </div>
               </div>
@@ -511,7 +524,9 @@
 
   <div id="anuncio-estado" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
+  <script src="./js/starter-data.js" defer></script>
   <script src="./js/storage.js" defer></script>
+  <script src="./js/references.js" defer></script>
   <script src="./js/app.js" defer></script>
 </body>
 </html>
