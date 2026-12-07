@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MedRepaso — Estudio de Medicina</title>
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">M</span>
+          <div>
+            <p class="brand-title">MedRepaso</p>
+            <p class="brand-subtitle">Estudio de Medicina</p>
+          </div>
+        </div>
+
+        <nav class="main-nav" aria-label="Navegación principal">
+          <button type="button" class="nav-btn is-active" data-nav="inicio" aria-current="page">
+            Inicio
+          </button>
+          <button type="button" class="nav-btn" data-nav="temas">
+            Mis temas
+          </button>
+          <button type="button" class="nav-btn" data-nav="practicar">
+            Practicar
+          </button>
+          <button type="button" class="nav-btn" data-nav="pendientes">
+            Pendientes
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-note" role="note">
+        <p class="sidebar-note-title">Prototipo académico</p>
+        <p>Uso exclusivo para estudiar. Tus temas y tarjetas se guardan solo en este navegador.</p>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <div class="academic-banner" role="note">
+        <div class="workspace-container academic-banner-inner">
+          <p>
+            <strong>Prototipo académico para estudiar:</strong> no diagnostica, no recomienda tratamientos ni genera respuestas médicas. Todos los datos pertenecen exclusivamente a este navegador.
+          </p>
+        </div>
+      </div>
+
+      <main id="contenido-principal" class="workspace-container main-content" tabindex="-1">
+        <!-- Vista: Inicio -->
+        <section id="vista-inicio" class="view-section" data-view="inicio" aria-labelledby="titulo-inicio">
+          <div class="card hero-card">
+            <div class="hero-text">
+              <p class="eyebrow">Organización previa al parcial</p>
+              <h1 id="titulo-inicio">Reúne tus temas y tarjetas de estudio</h1>
+              <p class="lead">
+                Organiza tus temas de Morfología, Embriología, Inmunología u otras asignaturas con la fecha de cada parcial y redacta tus tarjetas con pregunta, respuesta y referencia del material de clase.
+              </p>
+              <div class="hero-actions">
+                <button type="button" class="btn btn-primary" data-go="temas">
+                  Ir a Mis temas
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <section class="summary-section" aria-labelledby="titulo-resumen">
+            <h2 id="titulo-resumen" class="section-heading">Resumen de estudio</h2>
+            <div class="stats-grid">
+              <article class="card stat-card">
+                <p class="stat-label">Temas registrados</p>
+                <p id="inicio-total-temas" class="stat-value">0</p>
+                <p class="stat-note">Conteo real guardado en este navegador.</p>
+              </article>
+
+              <article class="card stat-card stat-card-accent">
+                <p class="stat-label">Tarjetas de estudio</p>
+                <p id="inicio-total-tarjetas" class="stat-value stat-value-green">0</p>
+                <p class="stat-note">Conteo real entre todos tus temas.</p>
+              </article>
+
+              <article class="card stat-card stat-card-pending">
+                <p class="stat-label">Tarjetas por repasar</p>
+                <p class="stat-badge-pending">Pendiente</p>
+                <p class="stat-note">Se habilitará al construir las funciones de práctica y pendientes.</p>
+              </article>
+            </div>
+          </section>
+
+          <section class="preview-section" aria-labelledby="titulo-proximos-temas">
+            <div class="section-header-row">
+              <h2 id="titulo-proximos-temas" class="section-heading">Tus temas registrados</h2>
+              <button type="button" class="btn btn-secondary btn-sm" data-go="temas">
+                Gestionar temas
+              </button>
+            </div>
+            <div id="inicio-lista-temas" class="topics-grid"></div>
+          </section>
+        </section>
+
+        <!-- Vista: Mis temas -->
+        <section id="vista-temas" class="view-section" data-view="temas" aria-labelledby="titulo-mis-temas" hidden>
+          <div class="page-intro">
+            <h1 id="titulo-mis-temas">Mis temas</h1>
+            <p>Crea, edita o elimina temas con su asignatura y la fecha del parcial, y entra a gestionar sus tarjetas.</p>
+          </div>
+
+          <section class="card form-card form-card-spaced" aria-labelledby="tema-form-titulo">
+            <h2 id="tema-form-titulo" class="card-title">Nuevo tema</h2>
+
+            <form id="tema-form" novalidate>
+              <input type="hidden" id="tema-id" name="id" value="">
+
+              <div class="form-grid-tema">
+                <div class="form-group">
+                  <label for="tema-nombre">Nombre del tema</label>
+                  <input
+                    id="tema-nombre"
+                    name="nombre"
+                    type="text"
+                    maxlength="120"
+                    autocomplete="off"
+                    placeholder="Ej. Plexo braquial y su inervación"
+                    aria-describedby="error-tema-nombre"
+                    required
+                  >
+                  <p id="error-tema-nombre" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <div class="form-group">
+                  <label for="tema-asignatura">Asignatura</label>
+                  <input
+                    id="tema-asignatura"
+                    name="asignatura"
+                    type="text"
+                    list="asignaturas-sugeridas"
+                    maxlength="80"
+                    autocomplete="off"
+                    placeholder="Ej. Morfología, Embriología o Inmunología"
+                    aria-describedby="ayuda-asignatura error-tema-asignatura"
+                    required
+                  >
+                  <datalist id="asignaturas-sugeridas">
+                    <option value="Morfología"></option>
+                    <option value="Embriología"></option>
+                    <option value="Inmunología"></option>
+                  </datalist>
+                  <p id="ayuda-asignatura" class="field-help">
+                    Elige una sugerencia o escribe otra asignatura.
+                  </p>
+                  <p id="error-tema-asignatura" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <div class="form-group">
+                  <label for="tema-fecha">Fecha del parcial</label>
+                  <input
+                    id="tema-fecha"
+                    name="fechaParcial"
+                    type="date"
+                    aria-describedby="error-tema-fecha"
+                    required
+                  >
+                  <p id="error-tema-fecha" class="field-error" role="alert" hidden></p>
+                </div>
+              </div>
+
+              <div id="tema-form-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+
+              <div class="form-actions">
+                <button type="submit" id="btn-guardar-tema" class="btn btn-primary">
+                  Guardar tema
+                </button>
+                <button type="button" id="btn-cancelar-edicion" class="btn btn-secondary" hidden>
+                  Cancelar edición
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section class="topics-list-panel" aria-labelledby="titulo-lista-temas">
+            <div class="section-header-row">
+              <h2 id="titulo-lista-temas" class="section-heading">Temas guardados</h2>
+              <span id="temas-contador-lista" class="count-pill">0 temas</span>
+            </div>
+
+            <div id="lista-temas" class="topics-grid"></div>
+          </section>
+        </section>
+
+        <!-- Vista: Tarjetas del tema -->
+        <section id="vista-tarjetas" class="view-section" data-view="tarjetas" aria-labelledby="tarjetas-tema-titulo" hidden>
+          <div class="card topic-context-card">
+            <div class="topic-context-top">
+              <button type="button" id="btn-volver-temas" class="btn btn-secondary btn-sm">
+                Volver a mis temas
+              </button>
+              <span id="tarjetas-contador-lista" class="count-pill count-pill-green">0 tarjetas</span>
+            </div>
+
+            <div class="topic-context-meta">
+              <span id="tarjetas-tema-asignatura" class="subject-badge"></span>
+              <span id="tarjetas-tema-estado-fecha" class="date-status-badge"></span>
+            </div>
+            <h1 id="tarjetas-tema-titulo">Tarjetas del tema</h1>
+            <p id="tarjetas-tema-fecha" class="topic-date-text"></p>
+          </div>
+
+          <div class="cards-workspace-layout">
+            <section class="card form-card" aria-labelledby="tarjeta-form-titulo">
+              <h2 id="tarjeta-form-titulo" class="card-title">Nueva tarjeta</h2>
+
+              <form id="tarjeta-form" novalidate>
+                <input type="hidden" id="tarjeta-id" name="id" value="">
+
+                <div class="form-group">
+                  <label for="tarjeta-pregunta">Pregunta</label>
+                  <textarea
+                    id="tarjeta-pregunta"
+                    name="pregunta"
+                    rows="3"
+                    maxlength="500"
+                    placeholder="Escribe la pregunta que quieres repasar"
+                    aria-describedby="error-tarjeta-pregunta"
+                    required
+                  ></textarea>
+                  <p id="error-tarjeta-pregunta" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <div class="form-group">
+                  <label for="tarjeta-respuesta">Respuesta</label>
+                  <textarea
+                    id="tarjeta-respuesta"
+                    name="respuesta"
+                    rows="4"
+                    maxlength="1200"
+                    placeholder="Escribe la respuesta que preparaste para estudiar"
+                    aria-describedby="error-tarjeta-respuesta"
+                    required
+                  ></textarea>
+                  <p id="error-tarjeta-respuesta" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <div class="form-group">
+                  <label for="tarjeta-referencia">Referencia del material de clase</label>
+                  <input
+                    id="tarjeta-referencia"
+                    name="referencia"
+                    type="text"
+                    maxlength="200"
+                    autocomplete="off"
+                    placeholder="Ej. Apuntes clase 4, pág. 12 o capítulo del libro"
+                    aria-describedby="error-tarjeta-referencia"
+                    required
+                  >
+                  <p id="error-tarjeta-referencia" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <div id="tarjeta-form-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+
+                <div class="form-actions">
+                  <button type="submit" id="btn-guardar-tarjeta" class="btn btn-primary">
+                    Guardar tarjeta
+                  </button>
+                  <button type="button" id="btn-cancelar-edicion-tarjeta" class="btn btn-secondary" hidden>
+                    Cancelar edición
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <section class="cards-list-panel" aria-labelledby="titulo-lista-tarjetas">
+              <div class="section-header-row">
+                <h2 id="titulo-lista-tarjetas" class="section-heading">Tarjetas guardadas</h2>
+              </div>
+              <div id="lista-tarjetas" class="study-cards-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Vista: Practicar (Pendiente) -->
+        <section id="vista-practicar" class="view-section" data-view="practicar" aria-labelledby="titulo-practicar" hidden>
+          <div class="card pending-stage-card">
+            <span class="stage-tag">Etapa pendiente</span>
+            <h1 id="titulo-practicar">Practicar</h1>
+            <p>
+              Esta función se construirá en el siguiente paso. Aquí podrás repasar tus tarjetas viendo primero la pregunta con la respuesta oculta, consultar tu última autoevaluación y marcar «Lo recordé» o «Debo repasarlo».
+            </p>
+            <div class="pending-stage-actions">
+              <button type="button" class="btn btn-primary" data-go="temas">
+                Volver a Mis temas
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Vista: Pendientes (Pendiente) -->
+        <section id="vista-pendientes" class="view-section" data-view="pendientes" aria-labelledby="titulo-pendientes" hidden>
+          <div class="card pending-stage-card">
+            <span class="stage-tag">Etapa pendiente</span>
+            <h1 id="titulo-pendientes">Pendientes</h1>
+            <p>
+              Esta función se construirá después de Practicar. Aquí aparecerán únicamente las tarjetas marcadas como «Debo repasarlo», filtradas por asignatura.
+            </p>
+            <div class="pending-stage-actions">
+              <button type="button" class="btn btn-primary" data-go="temas">
+                Volver a Mis temas
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <div class="workspace-container footer-inner">
+          <p>
+            <strong>MedRepaso</strong> — Prototipo académico individual de estudio de Medicina.
+          </p>
+          <p>
+            Sin cuentas ni sincronización: toda la información se guarda únicamente en este navegador.
+          </p>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modal accesible de confirmación para eliminar tema o tarjeta -->
+  <dialog id="modal-confirmar-eliminar" class="confirm-dialog" aria-labelledby="modal-eliminar-titulo" aria-describedby="modal-eliminar-descripcion">
+    <div class="dialog-content">
+      <h2 id="modal-eliminar-titulo">Confirmar eliminación</h2>
+      <p id="modal-eliminar-descripcion">
+        ¿Confirmas que deseas eliminar este elemento?
+      </p>
+      <div class="dialog-actions">
+        <button type="button" id="btn-cancelar-eliminar" class="btn btn-secondary">
+          Cancelar
+        </button>
+        <button type="button" id="btn-confirmar-eliminar" class="btn btn-danger">
+          Sí, eliminar
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="anuncio-estado" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="./js/storage.js" defer></script>
+  <script src="./js/app.js" defer></script>
+</body>
+</html>
