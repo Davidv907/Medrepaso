@@ -190,6 +190,33 @@ body {
   box-shadow: inset 3px 0 0 var(--primary);
 }
 
+.nav-btn-with-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.nav-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.45rem;
+  height: 1.35rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background-color: var(--warning-soft);
+  color: var(--warning-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.nav-btn.is-active .nav-count-badge {
+  background-color: var(--primary);
+  color: #ffffff;
+}
+
 .sidebar-note {
   padding: 0.85rem;
   border-radius: var(--radius-sm);
@@ -245,7 +272,19 @@ body {
   padding-block: 1.5rem 2.5rem;
 }
 
+.storage-alert {
+  margin-bottom: 1.25rem;
+  padding: 0.9rem 1.05rem;
+  border-radius: var(--radius-md);
+  background-color: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
+  font-weight: 600;
+  font-size: 0.94rem;
+}
+
 .card {
+  min-width: 0;
   background-color: var(--bg-surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -329,10 +368,6 @@ h1 {
   border-top: 3px solid #d97706;
 }
 
-.stat-card-pending {
-  background-color: #fafbfd;
-}
-
 .stat-label {
   margin: 0;
   font-size: 0.92rem;
@@ -356,22 +391,15 @@ h1 {
   color: #b45309;
 }
 
-.stat-badge-pending {
-  display: inline-block;
-  align-self: flex-start;
-  margin: 0.15rem 0;
-  padding: 0.2rem 0.65rem;
-  border-radius: 999px;
-  background-color: #f1f5f9;
-  color: var(--text-muted);
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
 .stat-note {
   margin: 0;
   font-size: 0.85rem;
   color: var(--text-muted);
+}
+
+.stat-card-actions {
+  margin-top: auto;
+  padding-top: 0.35rem;
 }
 
 /* Cuadrícula de temas en dos columnas en computador */
@@ -614,6 +642,11 @@ h1 {
   color: var(--green);
 }
 
+.count-pill-amber {
+  background-color: var(--warning-soft);
+  color: var(--warning-text);
+}
+
 .topic-card {
   display: flex;
   flex-direction: column;
@@ -657,6 +690,21 @@ h1 {
   color: var(--green);
   font-size: 0.82rem;
   font-weight: 700;
+}
+
+.pending-count-badge {
+  display: inline-block;
+  padding: 0.2rem 0.62rem;
+  border-radius: 999px;
+  background-color: var(--warning-soft);
+  color: var(--warning-text);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.pending-count-badge.is-zero {
+  background-color: #f1f5f9;
+  color: var(--text-muted);
 }
 
 .date-status-badge {
@@ -730,6 +778,12 @@ h1 {
   justify-content: space-between;
   gap: 0.65rem;
   margin-bottom: 0.85rem;
+}
+
+.topic-context-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
 }
 
 .topic-context-meta {
@@ -928,7 +982,25 @@ h1 {
   margin-bottom: 1.35rem;
 }
 
-/* Pantallas pendientes */
+/* Vista Pendientes */
+.pending-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.85rem 1rem;
+}
+
+.pending-filter-group {
+  flex: 1 1 260px;
+  max-width: 420px;
+  margin-bottom: 0;
+}
+
+.pending-card-error {
+  margin-bottom: 0;
+}
+
 .pending-stage-card {
   max-width: 680px;
 }
@@ -1067,11 +1139,21 @@ h1 {
     text-overflow: ellipsis;
   }
 
+  .nav-btn-with-count {
+    justify-content: center;
+    gap: 0.3rem;
+  }
+
   .nav-btn.is-active {
     box-shadow: none;
     background-color: var(--primary);
     border-color: var(--primary);
     color: #ffffff;
+  }
+
+  .nav-btn.is-active .nav-count-badge {
+    background-color: #ffffff;
+    color: var(--primary);
   }
 
   .workspace-container {
