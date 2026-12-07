@@ -1185,3 +1185,26 @@ h1 {
     flex: 1 1 auto;
   }
 }
+.sources-card {
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+  line-height: 1.6;
+}
+
+.sources-card summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--primary, #254edb);
+}
+
+.sources-card li + li {
+  margin-top: 0.6rem;
+}
+
+.sources-card a,
+.study-card-reference a,
+#practica-referencia a {
+  color: #2143bd;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
