@@ -1,0 +1,978 @@
+(function () {
+  "use strict";
+
+  var storage = window.MedRepasoStorage;
+
+  var navButtons = Array.prototype.slice.call(document.querySelectorAll(".nav-btn[data-nav]"));
+  var goButtons = Array.prototype.slice.call(document.querySelectorAll("[data-go]"));
+  var viewSections = Array.prototype.slice.call(document.querySelectorAll(".view-section[data-view]"));
+
+  var inicioTotalTemas = document.getElementById("inicio-total-temas");
+  var inicioTotalTarjetas = document.getElementById("inicio-total-tarjetas");
+  var inicioListaTemas = document.getElementById("inicio-lista-temas");
+
+  var temaForm = document.getElementById("tema-form");
+  var temaFormTitulo = document.getElementById("tema-form-titulo");
+  var inputTemaId = document.getElementById("tema-id");
+  var inputTemaNombre = document.getElementById("tema-nombre");
+  var inputTemaAsignatura = document.getElementById("tema-asignatura");
+  var inputTemaFecha = document.getElementById("tema-fecha");
+  var errorNombre = document.getElementById("error-tema-nombre");
+  var errorAsignatura = document.getElementById("error-tema-asignatura");
+  var errorFecha = document.getElementById("error-tema-fecha");
+  var temaFormFeedback = document.getElementById("tema-form-feedback");
+  var btnGuardarTema = document.getElementById("btn-guardar-tema");
+  var btnCancelarEdicion = document.getElementById("btn-cancelar-edicion");
+  var listaTemas = document.getElementById("lista-temas");
+  var contadorListaTemas = document.getElementById("temas-contador-lista");
+
+  var btnVolverTemas = document.getElementById("btn-volver-temas");
+  var tarjetasTemaTitulo = document.getElementById("tarjetas-tema-titulo");
+  var tarjetasTemaAsignatura = document.getElementById("tarjetas-tema-asignatura");
+  var tarjetasTemaEstadoFecha = document.getElementById("tarjetas-tema-estado-fecha");
+  var tarjetasTemaFecha = document.getElementById("tarjetas-tema-fecha");
+  var tarjetasContadorLista = document.getElementById("tarjetas-contador-lista");
+
+  var tarjetaForm = document.getElementById("tarjeta-form");
+  var tarjetaFormTitulo = document.getElementById("tarjeta-form-titulo");
+  var inputTarjetaId = document.getElementById("tarjeta-id");
+  var inputTarjetaPregunta = document.getElementById("tarjeta-pregunta");
+  var inputTarjetaRespuesta = document.getElementById("tarjeta-respuesta");
+  var inputTarjetaReferencia = document.getElementById("tarjeta-referencia");
+  var errorTarjetaPregunta = document.getElementById("error-tarjeta-pregunta");
+  var errorTarjetaRespuesta = document.getElementById("error-tarjeta-respuesta");
+  var errorTarjetaReferencia = document.getElementById("error-tarjeta-referencia");
+  var tarjetaFormFeedback = document.getElementById("tarjeta-form-feedback");
+  var btnGuardarTarjeta = document.getElementById("btn-guardar-tarjeta");
+  var btnCancelarEdicionTarjeta = document.getElementById("btn-cancelar-edicion-tarjeta");
+  var listaTarjetas = document.getElementById("lista-tarjetas");
+
+  var dialogEliminar = document.getElementById("modal-confirmar-eliminar");
+  var dialogTitulo = document.getElementById("modal-eliminar-titulo");
+  var dialogDescripcion = document.getElementById("modal-eliminar-descripcion");
+  var btnCancelarEliminar = document.getElementById("btn-cancelar-eliminar");
+  var btnConfirmarEliminar = document.getElementById("btn-confirmar-eliminar");
+
+  var anuncioEstado = document.getElementById("anuncio-estado");
+
+  var state = {
+    vistaActual: "inicio",
+    editingTemaId: null,
+    selectedTemaId: null,
+    editingTarjetaId: null,
+    pendingDeleteType: null,
+    pendingDeleteId: null,
+    lastDeleteTrigger: null
+  };
+
+  function anunciar(mensaje) {
+    anuncioEstado.textContent = "";
+    window.setTimeout(function () {
+      anuncioEstado.textContent = mensaje;
+    }, 20);
+  }
+
+  /**
+   * Analiza una fecha YYYY-MM-DD en horario local sin desfase UTC.
+   */
+  function parseLocalDate(fechaTexto) {
+    if (typeof fechaTexto !== "string") {
+      return null;
+    }
+    var match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fechaTexto.trim());
+    if (!match) {
+      return null;
+    }
+    var year = Number(match[1]);
+    var month = Number(match[2]);
+    var day = Number(match[3]);
+    var date = new Date(year, month - 1, day);
+
+    if (
+      date.getFullYear() !== year ||
+      date.getMonth() !== month - 1 ||
+      date.getDate() !== day
+    ) {
+      return null;
+    }
+    return date;
+  }
+
+  function formatearFechaLocal(fechaTexto) {
+    var fecha = parseLocalDate(fechaTexto);
+    if (!fecha) {
+      return fechaTexto;
+    }
+    try {
+      return new Intl.DateTimeFormat("es-CO", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      }).format(fecha);
+    } catch (_error) {
+      return fechaTexto;
+    }
+  }
+
+  function obtenerEstadoFecha(fechaTexto) {
+    var fechaParcial = parseLocalDate(fechaTexto);
+    if (!fechaParcial) {
+      return { texto: "Fecha registrada", clase: "" };
+    }
+
+    var ahora = new Date();
+    var hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+    var diffMs = fechaParcial.getTime() - hoy.getTime();
+    var diffDias = Math.round(diffMs / 86400000);
+
+    if (diffDias === 0) {
+      return { texto: "Parcial hoy", clase: "is-soon" };
+    }
+    if (diffDias === 1) {
+      return { texto: "Falta 1 día", clase: "is-soon" };
+    }
+    if (diffDias > 1 && diffDias <= 7) {
+      return { texto: "Faltan " + diffDias + " días", clase: "is-soon" };
+    }
+    if (diffDias > 7) {
+      return { texto: "Faltan " + diffDias + " días", clase: "" };
+    }
+    if (diffDias === -1) {
+      return { texto: "Fue ayer", clase: "is-past" };
+    }
+    return { texto: "Pasó hace " + Math.abs(diffDias) + " días", clase: "is-past" };
+  }
+
+  function ordenarTemasPorFecha(temas) {
+    return temas.slice().sort(function (a, b) {
+      var fechaA = parseLocalDate(a.fechaParcial);
+      var fechaB = parseLocalDate(b.fechaParcial);
+      var tiempoA = fechaA ? fechaA.getTime() : Number.MAX_SAFE_INTEGER;
+      var tiempoB = fechaB ? fechaB.getTime() : Number.MAX_SAFE_INTEGER;
+
+      if (tiempoA !== tiempoB) {
+        return tiempoA - tiempoB;
+      }
+      return a.nombre.localeCompare(b.nombre, "es");
+    });
+  }
+
+  function formatearConteo(cantidad, singular, plural) {
+    return cantidad === 1 ? "1 " + singular : cantidad + " " + plural;
+  }
+
+  function resumirTexto(texto, maximo) {
+    if (texto.length <= maximo) {
+      return texto;
+    }
+    return texto.slice(0, maximo - 1).trimEnd() + "…";
+  }
+
+  function cambiarVista(nombreVista) {
+    state.vistaActual = nombreVista;
+
+    viewSections.forEach(function (section) {
+      var coincide = section.getAttribute("data-view") === nombreVista;
+      section.hidden = !coincide;
+    });
+
+    var navActivo = nombreVista === "tarjetas" ? "temas" : nombreVista;
+    navButtons.forEach(function (btn) {
+      var activo = btn.getAttribute("data-nav") === navActivo;
+      btn.classList.toggle("is-active", activo);
+      if (activo) {
+        btn.setAttribute("aria-current", "page");
+      } else {
+        btn.removeAttribute("aria-current");
+      }
+    });
+  }
+
+  function limpiarErrorCampo(input, errorEl) {
+    input.removeAttribute("aria-invalid");
+    errorEl.textContent = "";
+    errorEl.hidden = true;
+  }
+
+  function mostrarErrorCampo(input, errorEl, mensaje) {
+    input.setAttribute("aria-invalid", "true");
+    errorEl.textContent = mensaje;
+    errorEl.hidden = false;
+  }
+
+  function limpiarErroresTema() {
+    limpiarErrorCampo(inputTemaNombre, errorNombre);
+    limpiarErrorCampo(inputTemaAsignatura, errorAsignatura);
+    limpiarErrorCampo(inputTemaFecha, errorFecha);
+  }
+
+  function limpiarErroresTarjeta() {
+    limpiarErrorCampo(inputTarjetaPregunta, errorTarjetaPregunta);
+    limpiarErrorCampo(inputTarjetaRespuesta, errorTarjetaRespuesta);
+    limpiarErrorCampo(inputTarjetaReferencia, errorTarjetaReferencia);
+  }
+
+  function mostrarFeedback(elemento, mensaje, esError) {
+    elemento.textContent = mensaje;
+    elemento.hidden = false;
+    elemento.style.color = esError ? "var(--danger)" : "var(--green)";
+    elemento.style.backgroundColor = esError ? "var(--danger-soft)" : "var(--green-soft)";
+    elemento.style.borderColor = esError ? "var(--danger-border)" : "var(--green-border)";
+  }
+
+  function ocultarFeedback(elemento) {
+    elemento.textContent = "";
+    elemento.hidden = true;
+  }
+
+  function salirModoEdicionTema() {
+    state.editingTemaId = null;
+    inputTemaId.value = "";
+    temaForm.reset();
+    limpiarErroresTema();
+    temaFormTitulo.textContent = "Nuevo tema";
+    btnGuardarTema.textContent = "Guardar tema";
+    btnCancelarEdicion.hidden = true;
+  }
+
+  function iniciarEdicionTema(tema) {
+    state.editingTemaId = tema.id;
+    inputTemaId.value = tema.id;
+    inputTemaNombre.value = tema.nombre;
+    inputTemaAsignatura.value = tema.asignatura;
+    inputTemaFecha.value = tema.fechaParcial;
+
+    limpiarErroresTema();
+    ocultarFeedback(temaFormFeedback);
+    temaFormTitulo.textContent = "Editar tema";
+    btnGuardarTema.textContent = "Guardar cambios";
+    btnCancelarEdicion.hidden = false;
+
+    renderTodo();
+    inputTemaNombre.focus();
+  }
+
+  function salirModoEdicionTarjeta() {
+    state.editingTarjetaId = null;
+    inputTarjetaId.value = "";
+    tarjetaForm.reset();
+    limpiarErroresTarjeta();
+    tarjetaFormTitulo.textContent = "Nueva tarjeta";
+    btnGuardarTarjeta.textContent = "Guardar tarjeta";
+    btnCancelarEdicionTarjeta.hidden = true;
+  }
+
+  function iniciarEdicionTarjeta(tarjeta) {
+    state.editingTarjetaId = tarjeta.id;
+    inputTarjetaId.value = tarjeta.id;
+    inputTarjetaPregunta.value = tarjeta.pregunta;
+    inputTarjetaRespuesta.value = tarjeta.respuesta;
+    inputTarjetaReferencia.value = tarjeta.referencia;
+
+    limpiarErroresTarjeta();
+    ocultarFeedback(tarjetaFormFeedback);
+    tarjetaFormTitulo.textContent = "Editar tarjeta";
+    btnGuardarTarjeta.textContent = "Guardar cambios";
+    btnCancelarEdicionTarjeta.hidden = false;
+
+    renderVistaTarjetas();
+    inputTarjetaPregunta.focus();
+  }
+
+  function validarFormularioTema() {
+    limpiarErroresTema();
+    var primerInvalido = null;
+
+    var nombre = inputTemaNombre.value.trim();
+    var asignatura = inputTemaAsignatura.value.trim();
+    var fechaParcial = inputTemaFecha.value.trim();
+
+    if (!nombre) {
+      mostrarErrorCampo(
+        inputTemaNombre,
+        errorNombre,
+        "Escribe el nombre del tema (no puede quedar vacío)."
+      );
+      primerInvalido = primerInvalido || inputTemaNombre;
+    }
+
+    if (!asignatura) {
+      mostrarErrorCampo(
+        inputTemaAsignatura,
+        errorAsignatura,
+        "Indica la asignatura del tema (no puede quedar vacía)."
+      );
+      primerInvalido = primerInvalido || inputTemaAsignatura;
+    }
+
+    if (!fechaParcial) {
+      mostrarErrorCampo(
+        inputTemaFecha,
+        errorFecha,
+        "Selecciona la fecha del parcial."
+      );
+      primerInvalido = primerInvalido || inputTemaFecha;
+    } else if (!parseLocalDate(fechaParcial)) {
+      mostrarErrorCampo(
+        inputTemaFecha,
+        errorFecha,
+        "Ingresa una fecha válida."
+      );
+      primerInvalido = primerInvalido || inputTemaFecha;
+    }
+
+    if (primerInvalido) {
+      primerInvalido.focus();
+      return null;
+    }
+
+    return {
+      nombre: nombre,
+      asignatura: asignatura,
+      fechaParcial: fechaParcial
+    };
+  }
+
+  function validarFormularioTarjeta() {
+    limpiarErroresTarjeta();
+    var primerInvalido = null;
+
+    var pregunta = inputTarjetaPregunta.value.trim();
+    var respuesta = inputTarjetaRespuesta.value.trim();
+    var referencia = inputTarjetaReferencia.value.trim();
+
+    if (!pregunta) {
+      mostrarErrorCampo(
+        inputTarjetaPregunta,
+        errorTarjetaPregunta,
+        "Escribe la pregunta de la tarjeta (no puede quedar vacía)."
+      );
+      primerInvalido = primerInvalido || inputTarjetaPregunta;
+    }
+
+    if (!respuesta) {
+      mostrarErrorCampo(
+        inputTarjetaRespuesta,
+        errorTarjetaRespuesta,
+        "Escribe la respuesta de la tarjeta (no puede quedar vacía)."
+      );
+      primerInvalido = primerInvalido || inputTarjetaRespuesta;
+    }
+
+    if (!referencia) {
+      mostrarErrorCampo(
+        inputTarjetaReferencia,
+        errorTarjetaReferencia,
+        "Indica la referencia del material de clase (no puede quedar vacía)."
+      );
+      primerInvalido = primerInvalido || inputTarjetaReferencia;
+    }
+
+    if (primerInvalido) {
+      primerInvalido.focus();
+      return null;
+    }
+
+    return {
+      pregunta: pregunta,
+      respuesta: respuesta,
+      referencia: referencia
+    };
+  }
+
+  function crearBadgeFecha(fechaParcial) {
+    var estadoFecha = obtenerEstadoFecha(fechaParcial);
+    var span = document.createElement("span");
+    span.className = "date-status-badge" + (estadoFecha.clase ? " " + estadoFecha.clase : "");
+    span.textContent = estadoFecha.texto;
+    return span;
+  }
+
+  function contarTarjetasPorTemaMap(tarjetas) {
+    var mapa = {};
+    tarjetas.forEach(function (tarjeta) {
+      mapa[tarjeta.temaId] = (mapa[tarjeta.temaId] || 0) + 1;
+    });
+    return mapa;
+  }
+
+  function abrirTarjetasDeTema(temaId) {
+    var tema = storage.getTemaById(temaId);
+    if (!tema) {
+      return;
+    }
+    state.selectedTemaId = tema.id;
+    salirModoEdicionTarjeta();
+    ocultarFeedback(tarjetaFormFeedback);
+    renderVistaTarjetas();
+    cambiarVista("tarjetas");
+    inputTarjetaPregunta.focus();
+  }
+
+  function renderInicio(temasOrdenados, todasTarjetas, conteoPorTema) {
+    inicioTotalTemas.textContent = String(temasOrdenados.length);
+    inicioTotalTarjetas.textContent = String(todasTarjetas.length);
+    inicioListaTemas.innerHTML = "";
+
+    if (temasOrdenados.length === 0) {
+      var vacio = document.createElement("div");
+      vacio.className = "card empty-state";
+
+      var tituloVacio = document.createElement("h3");
+      tituloVacio.textContent = "Aún no has registrado temas";
+
+      var textoVacio = document.createElement("p");
+      textoVacio.textContent = "Entra a «Mis temas» para añadir tu primer tema con su asignatura y fecha de parcial.";
+
+      vacio.appendChild(tituloVacio);
+      vacio.appendChild(textoVacio);
+      inicioListaTemas.appendChild(vacio);
+      return;
+    }
+
+    temasOrdenados.forEach(function (tema) {
+      var cantidadTarjetas = conteoPorTema[tema.id] || 0;
+      var item = document.createElement("article");
+      item.className = "card preview-item";
+
+      var info = document.createElement("div");
+      var meta = document.createElement("div");
+      meta.className = "topic-meta";
+
+      var badgeAsignatura = document.createElement("span");
+      badgeAsignatura.className = "subject-badge";
+      badgeAsignatura.textContent = tema.asignatura;
+
+      var badgeTarjetas = document.createElement("span");
+      badgeTarjetas.className = "cards-count-badge";
+      badgeTarjetas.textContent = formatearConteo(cantidadTarjetas, "tarjeta", "tarjetas");
+
+      meta.appendChild(badgeAsignatura);
+      meta.appendChild(crearBadgeFecha(tema.fechaParcial));
+      meta.appendChild(badgeTarjetas);
+
+      var titulo = document.createElement("h3");
+      titulo.className = "preview-item-title";
+      titulo.textContent = tema.nombre;
+
+      var fecha = document.createElement("p");
+      fecha.className = "topic-date-text";
+      fecha.textContent = "Parcial: " + formatearFechaLocal(tema.fechaParcial);
+
+      info.appendChild(meta);
+      info.appendChild(titulo);
+      info.appendChild(fecha);
+
+      var acciones = document.createElement("div");
+      acciones.className = "topic-actions";
+
+      var btnTarjetas = document.createElement("button");
+      btnTarjetas.type = "button";
+      btnTarjetas.className = "btn btn-primary btn-sm";
+      btnTarjetas.textContent = "Tarjetas";
+      btnTarjetas.setAttribute("aria-label", "Abrir tarjetas de " + tema.nombre);
+      btnTarjetas.addEventListener("click", function () {
+        abrirTarjetasDeTema(tema.id);
+      });
+
+      acciones.appendChild(btnTarjetas);
+
+      item.appendChild(info);
+      item.appendChild(acciones);
+      inicioListaTemas.appendChild(item);
+    });
+  }
+
+  function renderListaTemas(temasOrdenados, conteoPorTema) {
+    var total = temasOrdenados.length;
+    contadorListaTemas.textContent = formatearConteo(total, "tema", "temas");
+    listaTemas.innerHTML = "";
+
+    if (total === 0) {
+      var vacio = document.createElement("div");
+      vacio.className = "card empty-state";
+
+      var tituloVacio = document.createElement("h3");
+      tituloVacio.textContent = "No hay temas guardados todavía";
+
+      var textoVacio = document.createElement("p");
+      textoVacio.textContent = "Usa el formulario superior para agregar tu primer tema con asignatura y fecha del parcial.";
+
+      vacio.appendChild(tituloVacio);
+      vacio.appendChild(textoVacio);
+      listaTemas.appendChild(vacio);
+      return;
+    }
+
+    temasOrdenados.forEach(function (tema) {
+      var cantidadTarjetas = conteoPorTema[tema.id] || 0;
+      var card = document.createElement("article");
+      card.className = "card topic-card";
+      if (state.editingTemaId === tema.id) {
+        card.classList.add("is-editing");
+      }
+
+      var info = document.createElement("div");
+      info.className = "topic-info";
+
+      var meta = document.createElement("div");
+      meta.className = "topic-meta";
+
+      var badgeAsignatura = document.createElement("span");
+      badgeAsignatura.className = "subject-badge";
+      badgeAsignatura.textContent = tema.asignatura;
+
+      var badgeTarjetas = document.createElement("span");
+      badgeTarjetas.className = "cards-count-badge";
+      badgeTarjetas.textContent = formatearConteo(cantidadTarjetas, "tarjeta", "tarjetas");
+
+      meta.appendChild(badgeAsignatura);
+      meta.appendChild(crearBadgeFecha(tema.fechaParcial));
+      meta.appendChild(badgeTarjetas);
+
+      var titulo = document.createElement("h3");
+      titulo.className = "topic-title";
+      titulo.textContent = tema.nombre;
+
+      var fechaTexto = document.createElement("p");
+      fechaTexto.className = "topic-date-text";
+      fechaTexto.textContent = "Fecha del parcial: " + formatearFechaLocal(tema.fechaParcial);
+
+      info.appendChild(meta);
+      info.appendChild(titulo);
+      info.appendChild(fechaTexto);
+
+      var acciones = document.createElement("div");
+      acciones.className = "topic-actions";
+
+      var btnTarjetas = document.createElement("button");
+      btnTarjetas.type = "button";
+      btnTarjetas.className = "btn btn-primary btn-sm";
+      btnTarjetas.textContent = "Tarjetas";
+      btnTarjetas.setAttribute("aria-label", "Gestionar tarjetas del tema " + tema.nombre);
+      btnTarjetas.addEventListener("click", function () {
+        abrirTarjetasDeTema(tema.id);
+      });
+
+      var btnEditar = document.createElement("button");
+      btnEditar.type = "button";
+      btnEditar.className = "btn btn-secondary btn-sm";
+      btnEditar.textContent = "Editar";
+      btnEditar.setAttribute("aria-label", "Editar tema " + tema.nombre);
+      btnEditar.addEventListener("click", function () {
+        iniciarEdicionTema(tema);
+      });
+
+      var btnEliminar = document.createElement("button");
+      btnEliminar.type = "button";
+      btnEliminar.className = "btn btn-danger-outline btn-sm";
+      btnEliminar.textContent = "Eliminar";
+      btnEliminar.setAttribute("aria-label", "Eliminar tema " + tema.nombre);
+      btnEliminar.addEventListener("click", function () {
+        abrirConfirmacionEliminar("tema", tema, btnEliminar);
+      });
+
+      acciones.appendChild(btnTarjetas);
+      acciones.appendChild(btnEditar);
+      acciones.appendChild(btnEliminar);
+
+      card.appendChild(info);
+      card.appendChild(acciones);
+      listaTemas.appendChild(card);
+    });
+  }
+
+  function renderVistaTarjetas() {
+    if (!state.selectedTemaId) {
+      return;
+    }
+
+    var tema = storage.getTemaById(state.selectedTemaId);
+    if (!tema) {
+      state.selectedTemaId = null;
+      salirModoEdicionTarjeta();
+      if (state.vistaActual === "tarjetas") {
+        cambiarVista("temas");
+      }
+      return;
+    }
+
+    var tarjetasTema = storage.getTarjetasByTema(tema.id);
+    var estadoFecha = obtenerEstadoFecha(tema.fechaParcial);
+
+    tarjetasTemaTitulo.textContent = tema.nombre;
+    tarjetasTemaAsignatura.textContent = tema.asignatura;
+    tarjetasTemaEstadoFecha.textContent = estadoFecha.texto;
+    tarjetasTemaEstadoFecha.className = "date-status-badge" + (estadoFecha.clase ? " " + estadoFecha.clase : "");
+    tarjetasTemaFecha.textContent = "Fecha del parcial: " + formatearFechaLocal(tema.fechaParcial);
+    tarjetasContadorLista.textContent = formatearConteo(tarjetasTema.length, "tarjeta", "tarjetas");
+
+    listaTarjetas.innerHTML = "";
+
+    if (tarjetasTema.length === 0) {
+      var vacio = document.createElement("div");
+      vacio.className = "card empty-state";
+
+      var tituloVacio = document.createElement("h3");
+      tituloVacio.textContent = "Este tema aún no tiene tarjetas";
+
+      var textoVacio = document.createElement("p");
+      textoVacio.textContent = "Usa el formulario para crear la primera tarjeta con pregunta, respuesta y referencia del material de clase.";
+
+      vacio.appendChild(tituloVacio);
+      vacio.appendChild(textoVacio);
+      listaTarjetas.appendChild(vacio);
+      return;
+    }
+
+    tarjetasTema.forEach(function (tarjeta, indice) {
+      var card = document.createElement("article");
+      card.className = "card study-card";
+      if (state.editingTarjetaId === tarjeta.id) {
+        card.classList.add("is-editing");
+      }
+
+      var bloquePregunta = document.createElement("div");
+      bloquePregunta.className = "study-card-block";
+      var labelPregunta = document.createElement("p");
+      labelPregunta.className = "study-card-label";
+      labelPregunta.textContent = "Pregunta " + (indice + 1);
+      var textoPregunta = document.createElement("p");
+      textoPregunta.className = "study-card-text";
+      textoPregunta.textContent = tarjeta.pregunta;
+      bloquePregunta.appendChild(labelPregunta);
+      bloquePregunta.appendChild(textoPregunta);
+
+      var bloqueRespuesta = document.createElement("div");
+      bloqueRespuesta.className = "study-card-block";
+      var labelRespuesta = document.createElement("p");
+      labelRespuesta.className = "study-card-label study-card-label-green";
+      labelRespuesta.textContent = "Respuesta";
+      var textoRespuesta = document.createElement("p");
+      textoRespuesta.className = "study-card-text";
+      textoRespuesta.textContent = tarjeta.respuesta;
+      bloqueRespuesta.appendChild(labelRespuesta);
+      bloqueRespuesta.appendChild(textoRespuesta);
+
+      var bloqueReferencia = document.createElement("div");
+      bloqueReferencia.className = "study-card-block";
+      var labelReferencia = document.createElement("p");
+      labelReferencia.className = "study-card-label";
+      labelReferencia.textContent = "Referencia del material de clase";
+      var textoReferencia = document.createElement("p");
+      textoReferencia.className = "study-card-reference";
+      textoReferencia.textContent = tarjeta.referencia;
+      bloqueReferencia.appendChild(labelReferencia);
+      bloqueReferencia.appendChild(textoReferencia);
+
+      var acciones = document.createElement("div");
+      acciones.className = "topic-actions";
+
+      var btnEditar = document.createElement("button");
+      btnEditar.type = "button";
+      btnEditar.className = "btn btn-secondary btn-sm";
+      btnEditar.textContent = "Editar";
+      btnEditar.setAttribute("aria-label", "Editar tarjeta: " + resumirTexto(tarjeta.pregunta, 50));
+      btnEditar.addEventListener("click", function () {
+        iniciarEdicionTarjeta(tarjeta);
+      });
+
+      var btnEliminar = document.createElement("button");
+      btnEliminar.type = "button";
+      btnEliminar.className = "btn btn-danger-outline btn-sm";
+      btnEliminar.textContent = "Eliminar";
+      btnEliminar.setAttribute("aria-label", "Eliminar tarjeta: " + resumirTexto(tarjeta.pregunta, 50));
+      btnEliminar.addEventListener("click", function () {
+        abrirConfirmacionEliminar("tarjeta", tarjeta, btnEliminar);
+      });
+
+      acciones.appendChild(btnEditar);
+      acciones.appendChild(btnEliminar);
+
+      card.appendChild(bloquePregunta);
+      card.appendChild(bloqueRespuesta);
+      card.appendChild(bloqueReferencia);
+      card.appendChild(acciones);
+      listaTarjetas.appendChild(card);
+    });
+  }
+
+  function renderTodo() {
+    var temasOrdenados = ordenarTemasPorFecha(storage.getTemas());
+    var todasTarjetas = storage.getTarjetas();
+    var conteoPorTema = contarTarjetasPorTemaMap(todasTarjetas);
+
+    renderInicio(temasOrdenados, todasTarjetas, conteoPorTema);
+    renderListaTemas(temasOrdenados, conteoPorTema);
+    renderVistaTarjetas();
+  }
+
+  function abrirConfirmacionEliminar(tipo, item, triggerButton) {
+    state.pendingDeleteType = tipo;
+    state.pendingDeleteId = item.id;
+    state.lastDeleteTrigger = triggerButton;
+
+    if (tipo === "tema") {
+      var tarjetasAsociadas = storage.getTarjetasByTema(item.id).length;
+      dialogTitulo.textContent = "Eliminar tema";
+      btnConfirmarEliminar.textContent = "Sí, eliminar tema";
+
+      if (tarjetasAsociadas > 0) {
+        dialogDescripcion.textContent =
+          "¿Confirmas que deseas eliminar el tema «" +
+          item.nombre +
+          "» (" +
+          item.asignatura +
+          ")? Al eliminarlo también se borrarán sus " +
+          formatearConteo(tarjetasAsociadas, "tarjeta asociada", "tarjetas asociadas") +
+          " guardadas en este navegador.";
+      } else {
+        dialogDescripcion.textContent =
+          "¿Confirmas que deseas eliminar el tema «" +
+          item.nombre +
+          "» (" +
+          item.asignatura +
+          ")? Este tema no tiene tarjetas asociadas.";
+      }
+    } else {
+      dialogTitulo.textContent = "Eliminar tarjeta";
+      btnConfirmarEliminar.textContent = "Sí, eliminar tarjeta";
+      dialogDescripcion.textContent =
+        "¿Confirmas que deseas eliminar la tarjeta «" +
+        resumirTexto(item.pregunta, 90) +
+        "»? Esta acción solo afecta los datos guardados en este navegador.";
+    }
+
+    if (typeof dialogEliminar.showModal === "function") {
+      dialogEliminar.showModal();
+      btnCancelarEliminar.focus();
+    } else if (window.confirm(dialogDescripcion.textContent)) {
+      ejecutarEliminacion();
+    } else {
+      state.pendingDeleteType = null;
+      state.pendingDeleteId = null;
+      state.lastDeleteTrigger = null;
+    }
+  }
+
+  function cerrarConfirmacionEliminar(restaurarFoco) {
+    if (dialogEliminar.open) {
+      dialogEliminar.close();
+    }
+    state.pendingDeleteType = null;
+    state.pendingDeleteId = null;
+    if (restaurarFoco && state.lastDeleteTrigger && state.lastDeleteTrigger.isConnected) {
+      state.lastDeleteTrigger.focus();
+    }
+    state.lastDeleteTrigger = null;
+  }
+
+  function ejecutarEliminacion() {
+    var tipoEliminar = state.pendingDeleteType;
+    var idEliminar = state.pendingDeleteId;
+    if (!tipoEliminar || !idEliminar) {
+      cerrarConfirmacionEliminar(false);
+      return;
+    }
+
+    if (tipoEliminar === "tema") {
+      var temaEliminado = storage.deleteTema(idEliminar);
+      if (state.editingTemaId === idEliminar) {
+        salirModoEdicionTema();
+      }
+      if (state.selectedTemaId === idEliminar) {
+        state.selectedTemaId = null;
+        salirModoEdicionTarjeta();
+      }
+
+      cerrarConfirmacionEliminar(false);
+
+      if (temaEliminado) {
+        renderTodo();
+        mostrarFeedback(temaFormFeedback, "Tema eliminado junto con sus tarjetas.", false);
+        anunciar("Tema eliminado correctamente.");
+        inputTemaNombre.focus();
+      } else {
+        mostrarFeedback(temaFormFeedback, "No se pudo eliminar el tema en este navegador.", true);
+      }
+      return;
+    }
+
+    var tarjetaEliminada = storage.deleteTarjeta(idEliminar);
+    if (state.editingTarjetaId === idEliminar) {
+      salirModoEdicionTarjeta();
+    }
+
+    cerrarConfirmacionEliminar(false);
+
+    if (tarjetaEliminada) {
+      renderTodo();
+      mostrarFeedback(tarjetaFormFeedback, "Tarjeta eliminada.", false);
+      anunciar("Tarjeta eliminada correctamente.");
+      inputTarjetaPregunta.focus();
+    } else {
+      mostrarFeedback(tarjetaFormFeedback, "No se pudo eliminar la tarjeta en este navegador.", true);
+    }
+  }
+
+  navButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var destino = btn.getAttribute("data-nav");
+      if (destino !== "tarjetas") {
+        salirModoEdicionTarjeta();
+      }
+      cambiarVista(destino);
+    });
+  });
+
+  goButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var destino = btn.getAttribute("data-go");
+      cambiarVista(destino);
+      if (destino === "temas") {
+        inputTemaNombre.focus();
+      }
+    });
+  });
+
+  btnVolverTemas.addEventListener("click", function () {
+    salirModoEdicionTarjeta();
+    ocultarFeedback(tarjetaFormFeedback);
+    state.selectedTemaId = null;
+    cambiarVista("temas");
+    inputTemaNombre.focus();
+  });
+
+  [
+    { input: inputTemaNombre, error: errorNombre },
+    { input: inputTemaAsignatura, error: errorAsignatura },
+    { input: inputTemaFecha, error: errorFecha }
+  ].forEach(function (par) {
+    par.input.addEventListener("input", function () {
+      limpiarErrorCampo(par.input, par.error);
+      ocultarFeedback(temaFormFeedback);
+    });
+  });
+
+  [
+    { input: inputTarjetaPregunta, error: errorTarjetaPregunta },
+    { input: inputTarjetaRespuesta, error: errorTarjetaRespuesta },
+    { input: inputTarjetaReferencia, error: errorTarjetaReferencia }
+  ].forEach(function (par) {
+    par.input.addEventListener("input", function () {
+      limpiarErrorCampo(par.input, par.error);
+      ocultarFeedback(tarjetaFormFeedback);
+    });
+  });
+
+  temaForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    ocultarFeedback(temaFormFeedback);
+
+    var datosValidos = validarFormularioTema();
+    if (!datosValidos) {
+      return;
+    }
+
+    if (state.editingTemaId) {
+      var actualizado = storage.updateTema(state.editingTemaId, datosValidos);
+      if (!actualizado) {
+        mostrarFeedback(temaFormFeedback, "No se pudieron guardar los cambios en el navegador.", true);
+        return;
+      }
+      salirModoEdicionTema();
+      renderTodo();
+      mostrarFeedback(temaFormFeedback, "Cambios guardados en «" + actualizado.nombre + "».", false);
+      anunciar("Tema actualizado correctamente.");
+      inputTemaNombre.focus();
+    } else {
+      var creado = storage.createTema(datosValidos);
+      if (!creado) {
+        mostrarFeedback(temaFormFeedback, "No se pudo guardar el tema en el navegador.", true);
+        return;
+      }
+      temaForm.reset();
+      limpiarErroresTema();
+      renderTodo();
+      mostrarFeedback(temaFormFeedback, "Tema «" + creado.nombre + "» guardado.", false);
+      anunciar("Tema guardado correctamente.");
+      inputTemaNombre.focus();
+    }
+  });
+
+  btnCancelarEdicion.addEventListener("click", function () {
+    salirModoEdicionTema();
+    ocultarFeedback(temaFormFeedback);
+    renderTodo();
+    inputTemaNombre.focus();
+  });
+
+  tarjetaForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    ocultarFeedback(tarjetaFormFeedback);
+
+    if (!state.selectedTemaId) {
+      mostrarFeedback(tarjetaFormFeedback, "Selecciona un tema válido antes de guardar la tarjeta.", true);
+      return;
+    }
+
+    var datosValidos = validarFormularioTarjeta();
+    if (!datosValidos) {
+      return;
+    }
+
+    if (state.editingTarjetaId) {
+      var tarjetaActualizada = storage.updateTarjeta(state.editingTarjetaId, datosValidos);
+      if (!tarjetaActualizada) {
+        mostrarFeedback(tarjetaFormFeedback, "No se pudieron guardar los cambios de la tarjeta en este navegador.", true);
+        return;
+      }
+      salirModoEdicionTarjeta();
+      renderTodo();
+      mostrarFeedback(tarjetaFormFeedback, "Cambios guardados en la tarjeta.", false);
+      anunciar("Tarjeta actualizada correctamente.");
+      inputTarjetaPregunta.focus();
+    } else {
+      var tarjetaCreada = storage.createTarjeta(state.selectedTemaId, datosValidos);
+      if (!tarjetaCreada) {
+        mostrarFeedback(tarjetaFormFeedback, "No se pudo guardar la tarjeta en este navegador.", true);
+        return;
+      }
+      tarjetaForm.reset();
+      limpiarErroresTarjeta();
+      renderTodo();
+      mostrarFeedback(tarjetaFormFeedback, "Tarjeta guardada en este tema.", false);
+      anunciar("Tarjeta guardada correctamente.");
+      inputTarjetaPregunta.focus();
+    }
+  });
+
+  btnCancelarEdicionTarjeta.addEventListener("click", function () {
+    salirModoEdicionTarjeta();
+    ocultarFeedback(tarjetaFormFeedback);
+    renderTodo();
+    inputTarjetaPregunta.focus();
+  });
+
+  btnCancelarEliminar.addEventListener("click", function () {
+    cerrarConfirmacionEliminar(true);
+  });
+
+  btnConfirmarEliminar.addEventListener("click", function () {
+    ejecutarEliminacion();
+  });
+
+  dialogEliminar.addEventListener("cancel", function (event) {
+    event.preventDefault();
+    cerrarConfirmacionEliminar(true);
+  });
+
+  dialogEliminar.addEventListener("click", function (event) {
+    if (event.target === dialogEliminar) {
+      cerrarConfirmacionEliminar(true);
+    }
+  });
+
+  renderTodo();
+  cambiarVista("inicio");
+})();
