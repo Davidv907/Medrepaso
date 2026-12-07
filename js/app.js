@@ -2,6 +2,7 @@
   "use strict";
 
   var storage = window.MedRepasoStorage;
+  var errorBancoInicial = "";
 
   var navButtons = Array.prototype.slice.call(document.querySelectorAll(".nav-btn[data-nav]"));
   var goButtons = Array.prototype.slice.call(document.querySelectorAll("[data-go]"));
@@ -161,6 +162,9 @@
   }
 
   function formatearFechaLocal(fechaTexto) {
+    if (!fechaTexto) {
+      return "Por definir";
+    }
     var fecha = parseLocalDate(fechaTexto);
     if (!fecha) {
       return fechaTexto;
@@ -177,6 +181,9 @@
   }
 
   function obtenerEstadoFecha(fechaTexto) {
+    if (!fechaTexto) {
+      return { texto: "Añade la fecha del parcial", clase: "" };
+    }
     var fechaParcial = parseLocalDate(fechaTexto);
     if (!fechaParcial) {
       return { texto: "Fecha registrada", clase: "" };
@@ -436,7 +443,7 @@
       mostrarErrorCampo(
         inputTarjetaReferencia,
         errorTarjetaReferencia,
-        "Indica la referencia del material de clase (no puede quedar vacía)."
+        "Indica la fuente o referencia (no puede quedar vacía)."
       );
       primerInvalido = primerInvalido || inputTarjetaReferencia;
     }
@@ -630,7 +637,7 @@
           "Tarjeta " + (state.practica.indice + 1) + " de " + state.practica.cola.length;
         practicaPregunta.textContent = tarjetaActual.pregunta;
         practicaRespuesta.textContent = tarjetaActual.respuesta;
-        practicaReferencia.textContent = tarjetaActual.referencia;
+        window.MedRepasoReferences.render(practicaReferencia, tarjetaActual.referencia);
 
         var revelada = state.practica.respuestaRevelada;
         practicaBloqueRevelar.hidden = revelada;
@@ -1053,10 +1060,10 @@
       bloqueReferencia.className = "study-card-block";
       var labelReferencia = document.createElement("p");
       labelReferencia.className = "study-card-label";
-      labelReferencia.textContent = "Referencia del material de clase";
+      labelReferencia.textContent = "Fuente o referencia";
       var textoReferencia = document.createElement("p");
       textoReferencia.className = "study-card-reference";
-      textoReferencia.textContent = tarjeta.referencia;
+      window.MedRepasoReferences.render(textoReferencia, tarjeta.referencia);
       bloqueReferencia.appendChild(labelReferencia);
       bloqueReferencia.appendChild(textoReferencia);
 
@@ -1267,10 +1274,10 @@
       bloqueRef.className = "study-card-block";
       var labelRef = document.createElement("p");
       labelRef.className = "study-card-label";
-      labelRef.textContent = "Referencia del material de clase";
+      labelRef.textContent = "Fuente o referencia";
       var textoRef = document.createElement("p");
       textoRef.className = "study-card-reference";
-      textoRef.textContent = tarjeta.referencia;
+      window.MedRepasoReferences.render(textoRef, tarjeta.referencia);
       bloqueRef.appendChild(labelRef);
       bloqueRef.appendChild(textoRef);
 
@@ -1330,8 +1337,8 @@
 
   function renderTodo() {
     var snapshot = storage.readSnapshot();
-    alertaAlmacenamiento.hidden = snapshot.ok;
-    alertaAlmacenamiento.textContent = snapshot.ok ? "" : (
+    alertaAlmacenamiento.hidden = snapshot.ok && !errorBancoInicial;
+    alertaAlmacenamiento.textContent = snapshot.ok ? errorBancoInicial : (
       snapshot.error === "read_error"
         ? "No se pueden leer los datos de este navegador. Comprueba que el navegador permita guardarlos y recarga la página. No se guardarán cambios mientras continúe el problema."
         : "No se pudieron leer los datos guardados. Se han conservado sin reemplazarlos. No se guardarán cambios mientras continúe el problema."
@@ -1722,6 +1729,10 @@
     }
   });
 
+  var resultadoBanco = storage.ensureStarterContent(window.MedRepasoStarterData);
+  if (!resultadoBanco.ok) {
+    errorBancoInicial = "No se pudo cargar el banco inicial. Se conservaron tus datos. Comprueba que el navegador permita guardarlos y recarga la página para intentarlo de nuevo.";
+  }
   renderTodo();
   cambiarVista("inicio");
 })();

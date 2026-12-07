@@ -6,6 +6,7 @@
   function createEmptyStore() {
     return {
       version: 1,
+      starterVersion: 0,
       temas: [],
       tarjetas: []
     };
@@ -97,6 +98,8 @@
         !Array.isArray(parsed.temas) ||
         (parsed.tarjetas !== undefined && !Array.isArray(parsed.tarjetas)) ||
         (parsed.version !== undefined && parsed.version !== 1) ||
+        (parsed.starterVersion !== undefined &&
+          (!Number.isInteger(parsed.starterVersion) || parsed.starterVersion < 0)) ||
         !parsed.temas.every(isValidTemaRecord) ||
         (Array.isArray(parsed.tarjetas) && !parsed.tarjetas.every(isValidTarjetaRecord))
       ) {
@@ -122,6 +125,7 @@
         error: null,
         store: {
           version: 1,
+          starterVersion: parsed.starterVersion || 0,
           temas: parsed.temas.filter(isValidTemaRecord),
           tarjetas: tarjetasValidas
         }
@@ -150,6 +154,56 @@
       ok: result.ok,
       error: result.error
     };
+  }
+
+  // Una sola escritura añade el banco sin reemplazar los datos del estudiante.
+  // La versión impide que reaparezcan las tarjetas eliminadas voluntariamente.
+  function ensureStarterContent(catalog) {
+    var result = readStoreSafe();
+    if (!result.ok) {
+      return { ok: false, error: result.error };
+    }
+    if (!catalog || !Number.isInteger(catalog.version) || catalog.version < 1 ||
+        !Array.isArray(catalog.temas) || !Array.isArray(catalog.tarjetas) ||
+        !catalog.temas.every(isValidTemaRecord) ||
+        !catalog.tarjetas.every(isValidTarjetaRecord)) {
+      return { ok: false, error: "invalid_catalog" };
+    }
+    var catalogTemaIds = new Set(catalog.temas.map(function (tema) { return tema.id; }));
+    var catalogCardIds = new Set(catalog.tarjetas.map(function (tarjeta) { return tarjeta.id; }));
+    if (catalogTemaIds.size !== catalog.temas.length ||
+        catalogCardIds.size !== catalog.tarjetas.length ||
+        catalog.tarjetas.some(function (tarjeta) { return !catalogTemaIds.has(tarjeta.temaId); })) {
+      return { ok: false, error: "invalid_catalog" };
+    }
+    var store = result.store;
+    if (store.starterVersion >= catalog.version) {
+      return { ok: true, error: null, addedTemas: 0, addedTarjetas: 0 };
+    }
+    var nowIso = new Date().toISOString();
+    var temaIds = new Set(store.temas.map(function (tema) { return tema.id; }));
+    var cardIds = new Set(store.tarjetas.map(function (tarjeta) { return tarjeta.id; }));
+    var temasNuevos = catalog.temas.filter(function (tema) { return !temaIds.has(tema.id); });
+    var tarjetasNuevas = catalog.tarjetas.filter(function (tarjeta) { return !cardIds.has(tarjeta.id); });
+    temasNuevos.forEach(function (tema) {
+      store.temas.push({
+        id: tema.id, nombre: tema.nombre, asignatura: tema.asignatura,
+        fechaParcial: tema.fechaParcial, creadoEn: nowIso, actualizadoEn: nowIso
+      });
+    });
+    tarjetasNuevas.forEach(function (tarjeta) {
+      store.tarjetas.push(normalizeTarjetaRecord({
+        id: tarjeta.id, temaId: tarjeta.temaId, pregunta: tarjeta.pregunta,
+        respuesta: tarjeta.respuesta, referencia: tarjeta.referencia,
+        ultimaMarca: null, ultimaPracticaEn: null,
+        creadoEn: nowIso, actualizadoEn: nowIso
+      }));
+    });
+    store.starterVersion = catalog.version;
+    if (!writeStore(store)) {
+      return { ok: false, error: "write_error" };
+    }
+    return { ok: true, error: null, addedTemas: temasNuevos.length, addedTarjetas: tarjetasNuevas.length };
   }
 
   function readSnapshot() {
@@ -398,6 +452,7 @@
   }
 
   global.MedRepasoStorage = {
+    ensureStarterContent: ensureStarterContent,
     getStorageStatus: getStorageStatus,
     readSnapshot: readSnapshot,
     getTemas: getTemas,
