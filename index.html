@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='15'%20fill='%23254edb'/%3E%3Ctext%20x='32'%20y='45'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='40'%20font-weight='bold'%20fill='white'%3EM%3C/text%3E%3C/svg%3E">
   <title>MedRepaso — Estudio de Medicina</title>
   <link rel="stylesheet" href="./css/styles.css">
 </head>
@@ -30,8 +31,9 @@
           <button type="button" class="nav-btn" data-nav="practicar">
             Practicar
           </button>
-          <button type="button" class="nav-btn" data-nav="pendientes">
-            Pendientes
+          <button type="button" class="nav-btn nav-btn-with-count" data-nav="pendientes">
+            <span>Pendientes</span>
+            <span id="nav-pendientes-contador" class="nav-count-badge">0</span>
           </button>
         </nav>
       </div>
@@ -52,6 +54,8 @@
       </div>
 
       <main id="contenido-principal" class="workspace-container main-content" tabindex="-1">
+        <div id="alerta-almacenamiento" class="storage-alert" role="alert" hidden></div>
+
         <!-- Vista: Inicio -->
         <section id="vista-inicio" class="view-section" data-view="inicio" aria-labelledby="titulo-inicio">
           <div class="card hero-card">
@@ -91,6 +95,11 @@
                 <p class="stat-label">Tarjetas por repasar</p>
                 <p id="inicio-total-pendientes" class="stat-value stat-value-amber">0</p>
                 <p class="stat-note">Tarjetas cuya última marca es «Debo repasarlo».</p>
+                <div class="stat-card-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" data-go="pendientes">
+                    Ver pendientes
+                  </button>
+                </div>
               </article>
             </div>
           </section>
@@ -202,7 +211,10 @@
               <button type="button" id="btn-volver-temas" class="btn btn-secondary btn-sm">
                 Volver a mis temas
               </button>
-              <span id="tarjetas-contador-lista" class="count-pill count-pill-green">0 tarjetas</span>
+              <div class="topic-context-counts">
+                <span id="tarjetas-contador-lista" class="count-pill count-pill-green">0 tarjetas</span>
+                <span id="tarjetas-pendientes-lista" class="count-pill count-pill-amber">0 pendientes</span>
+              </div>
             </div>
 
             <div class="topic-context-meta">
@@ -427,15 +439,32 @@
           </div>
         </section>
 
-        <!-- Vista: Pendientes (Pendiente) -->
+        <!-- Vista: Pendientes -->
         <section id="vista-pendientes" class="view-section" data-view="pendientes" aria-labelledby="titulo-pendientes" hidden>
-          <div class="card pending-stage-card">
-            <span class="stage-tag">Etapa pendiente</span>
+          <div class="page-intro">
             <h1 id="titulo-pendientes">Pendientes</h1>
-            <p>
-              Esta vista de listado detallado se construirá en el siguiente paso. Aquí aparecerán únicamente las tarjetas marcadas como «Debo repasarlo», filtradas por asignatura. Ya puedes ver el conteo real de tarjetas por repasar en Inicio.
-            </p>
-            <div class="pending-stage-actions">
+            <p>Tarjetas marcadas como «Debo repasarlo». Revela la respuesta cuando la repases y márcala como «Lo recordé» para quitarla de esta lista sin eliminar tu tarjeta.</p>
+          </div>
+
+          <section class="card form-card form-card-spaced" aria-labelledby="pendientes-filtro-titulo">
+            <div class="pending-filter-bar">
+              <div class="form-group pending-filter-group">
+                <label id="pendientes-filtro-titulo" for="pendientes-filtro-asignatura">Filtrar por asignatura</label>
+                <select id="pendientes-filtro-asignatura" name="asignatura">
+                  <option value="">Todas</option>
+                </select>
+              </div>
+              <span id="pendientes-contador-filtro" class="count-pill count-pill-amber">0 pendientes</span>
+            </div>
+          </section>
+
+          <div id="pendientes-estado-vacio" class="card empty-state" hidden>
+            <h2 id="pendientes-vacio-titulo">No tienes tarjetas pendientes por repasar</h2>
+            <p id="pendientes-vacio-texto">Las tarjetas nuevas o marcadas como «Lo recordé» no aparecen aquí. Solo se muestran las marcadas como «Debo repasarlo» al practicar.</p>
+            <div class="pending-stage-actions practice-empty-actions">
+              <button type="button" id="btn-pendientes-ver-todas" class="btn btn-secondary" hidden>
+                Ver todas las asignaturas
+              </button>
               <button type="button" class="btn btn-primary" data-go="practicar">
                 Ir a Practicar
               </button>
@@ -444,6 +473,8 @@
               </button>
             </div>
           </div>
+
+          <div id="lista-pendientes" class="study-cards-list"></div>
         </section>
       </main>
 
