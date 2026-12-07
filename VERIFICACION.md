@@ -26,6 +26,12 @@ Las cuatro pruebas de comportamiento de `node --test qa/storage.test.cjs` pasaro
 
 El diseño ahora usa azul y verde, menú lateral en pantalla amplia y navegación superior en ventana estrecha. Aún falta la revisión móvil completa.
 
+## Práctica — completada
+
+Se practicaron dos tarjetas de prueba en Edge. Cada una comenzó con pregunta visible y respuesta/referencia ocultas; estas aparecieron al pulsar Mostrar respuesta. Marcar Debo repasarlo avanzó a la segunda tarjeta con su respuesta oculta. Marcar Lo recordé terminó la sesión con un resumen real: 2 revisadas, 1 recordada y 1 para repasar. Al recargar, Inicio conservó 1 tema, 2 tarjetas y 1 pendiente.
+
+Las seis pruebas de almacenamiento pasaron. Las nuevas verifican que repetir Debo repasarlo no duplica pendientes, que Lo recordé reemplaza la marca anterior, que editar la tarjeta conserva la última marca y que una escritura fallida no altera la marca guardada.
+
 ## Revisiones pendientes
 
-La práctica, los pendientes y los contadores completos todavía requieren implementación o verificación. La publicación y las pruebas sobre una dirección pública en computador y celular no se han realizado. Esta página registra resultados observados; no certifica pasos pendientes.
+Los pendientes y la revisión completa de contadores todavía requieren implementación o verificación. La publicación y las pruebas sobre una dirección pública en computador y celular no se han realizado. Esta página registra resultados observados; no certifica pasos pendientes.

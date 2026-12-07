@@ -62,7 +62,10 @@
                 Organiza tus temas de Morfología, Embriología, Inmunología u otras asignaturas con la fecha de cada parcial y redacta tus tarjetas con pregunta, respuesta y referencia del material de clase.
               </p>
               <div class="hero-actions">
-                <button type="button" class="btn btn-primary" data-go="temas">
+                <button type="button" id="btn-repaso-rapido" class="btn btn-primary">
+                  Comenzar repaso rápido
+                </button>
+                <button type="button" class="btn btn-secondary" data-go="temas">
                   Ir a Mis temas
                 </button>
               </div>
@@ -84,10 +87,10 @@
                 <p class="stat-note">Conteo real entre todos tus temas.</p>
               </article>
 
-              <article class="card stat-card stat-card-pending">
+              <article class="card stat-card stat-card-warning">
                 <p class="stat-label">Tarjetas por repasar</p>
-                <p class="stat-badge-pending">Pendiente</p>
-                <p class="stat-note">Se habilitará al construir las funciones de práctica y pendientes.</p>
+                <p id="inicio-total-pendientes" class="stat-value stat-value-amber">0</p>
+                <p class="stat-note">Tarjetas cuya última marca es «Debo repasarlo».</p>
               </article>
             </div>
           </section>
@@ -282,16 +285,142 @@
           </div>
         </section>
 
-        <!-- Vista: Practicar (Pendiente) -->
+        <!-- Vista: Practicar -->
         <section id="vista-practicar" class="view-section" data-view="practicar" aria-labelledby="titulo-practicar" hidden>
-          <div class="card pending-stage-card">
-            <span class="stage-tag">Etapa pendiente</span>
-            <h1 id="titulo-practicar">Practicar</h1>
-            <p>
-              Esta función se construirá en el siguiente paso. Aquí podrás repasar tus tarjetas viendo primero la pregunta con la respuesta oculta, consultar tu última autoevaluación y marcar «Lo recordé» o «Debo repasarlo».
-            </p>
+          <div id="practica-config">
+            <div class="page-intro">
+              <h1 id="titulo-practicar">Practicar</h1>
+              <p>Elige una asignatura o tema, lee la pregunta con la respuesta oculta, revela la respuesta y marca tu última autoevaluación.</p>
+            </div>
+
+            <section class="card form-card form-card-spaced" aria-labelledby="practica-filtro-titulo">
+              <h2 id="practica-filtro-titulo" class="card-title">Configurar sesión de práctica</h2>
+
+              <div class="practice-filters-grid">
+                <div class="form-group">
+                  <label for="practica-filtro-asignatura">Asignatura</label>
+                  <select id="practica-filtro-asignatura" name="asignatura">
+                    <option value="">Todas</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="practica-filtro-tema">Tema</label>
+                  <select id="practica-filtro-tema" name="temaId">
+                    <option value="">Todos</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="practice-start-bar">
+                <p id="practica-disponibles-texto" class="practice-count-text">
+                  Tarjetas disponibles: 0
+                </p>
+                <button type="button" id="btn-empezar-practica" class="btn btn-primary" disabled>
+                  Empezar práctica (0)
+                </button>
+              </div>
+            </section>
+
+            <div id="practica-estado-vacio" class="card empty-state" hidden>
+              <h2 id="practica-vacio-titulo">No hay tarjetas para practicar</h2>
+              <p id="practica-vacio-texto">Crea primero un tema y añade tarjetas en «Mis temas».</p>
+              <div class="pending-stage-actions practice-empty-actions">
+                <button type="button" id="btn-practica-limpiar-filtros" class="btn btn-secondary" hidden>
+                  Ver todas las tarjetas
+                </button>
+                <button type="button" class="btn btn-primary" data-go="temas">
+                  Ir a Mis temas
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="practica-sesion" hidden>
+            <div class="card practice-header-card">
+              <div class="practice-header-top">
+                <div class="topic-meta">
+                  <span id="practica-tarjeta-asignatura" class="subject-badge"></span>
+                  <span id="practica-tarjeta-tema" class="date-status-badge"></span>
+                  <span id="practica-ultima-marca" class="mark-badge">Sin practicar</span>
+                </div>
+                <button type="button" id="btn-salir-practica" class="btn btn-secondary btn-sm">
+                  Cambiar selección
+                </button>
+              </div>
+              <p id="practica-progreso" class="practice-progress-text">Tarjeta 1 de 1</p>
+            </div>
+
+            <article class="card practice-card" aria-live="polite">
+              <div class="study-card-block">
+                <p class="study-card-label">Pregunta</p>
+                <h2 id="practica-pregunta" class="practice-question-text"></h2>
+              </div>
+
+              <div id="practica-bloque-revelar" class="practice-reveal-actions">
+                <button type="button" id="btn-mostrar-respuesta" class="btn btn-primary">
+                  Mostrar respuesta
+                </button>
+              </div>
+
+              <div id="practica-bloque-respuesta" class="practice-answer-box" hidden>
+                <div class="study-card-block">
+                  <p class="study-card-label study-card-label-green">Respuesta</p>
+                  <p id="practica-respuesta" class="study-card-text"></p>
+                </div>
+
+                <div class="study-card-block">
+                  <p class="study-card-label">Referencia del material de clase</p>
+                  <p id="practica-referencia" class="study-card-reference"></p>
+                </div>
+              </div>
+
+              <div id="practica-error" class="form-feedback form-feedback-error" role="alert" hidden></div>
+
+              <div id="practica-bloque-evaluacion" class="practice-eval-box" hidden>
+                <p class="practice-eval-prompt">¿Qué tal recordaste esta tarjeta?</p>
+                <div class="practice-eval-actions">
+                  <button type="button" id="btn-marcar-recordado" class="btn btn-success">
+                    Lo recordé
+                  </button>
+                  <button type="button" id="btn-marcar-repasar" class="btn btn-warning-outline">
+                    Debo repasarlo
+                  </button>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div id="practica-resumen" class="card practice-summary-card" hidden>
+            <span class="stage-tag stage-tag-green">Sesión completada</span>
+            <h2 id="practica-resumen-titulo">Resumen de esta práctica</h2>
+            <p id="practica-resumen-contexto" class="lead"></p>
+
+            <div class="stats-grid practice-summary-grid">
+              <article class="card stat-card">
+                <p class="stat-label">Tarjetas practicadas</p>
+                <p id="practica-resumen-total" class="stat-value">0</p>
+              </article>
+
+              <article class="card stat-card stat-card-accent">
+                <p class="stat-label">Lo recordé</p>
+                <p id="practica-resumen-recordadas" class="stat-value stat-value-green">0</p>
+              </article>
+
+              <article class="card stat-card stat-card-warning">
+                <p class="stat-label">Debo repasarlo</p>
+                <p id="practica-resumen-repasar" class="stat-value stat-value-amber">0</p>
+              </article>
+            </div>
+
             <div class="pending-stage-actions">
-              <button type="button" class="btn btn-primary" data-go="temas">
+              <button type="button" id="btn-repetir-practica" class="btn btn-primary">
+                Repetir práctica
+              </button>
+              <button type="button" id="btn-nueva-seleccion-practica" class="btn btn-secondary">
+                Cambiar selección
+              </button>
+              <button type="button" class="btn btn-secondary" data-go="temas">
                 Volver a Mis temas
               </button>
             </div>
@@ -304,10 +433,13 @@
             <span class="stage-tag">Etapa pendiente</span>
             <h1 id="titulo-pendientes">Pendientes</h1>
             <p>
-              Esta función se construirá después de Practicar. Aquí aparecerán únicamente las tarjetas marcadas como «Debo repasarlo», filtradas por asignatura.
+              Esta vista de listado detallado se construirá en el siguiente paso. Aquí aparecerán únicamente las tarjetas marcadas como «Debo repasarlo», filtradas por asignatura. Ya puedes ver el conteo real de tarjetas por repasar en Inicio.
             </p>
             <div class="pending-stage-actions">
-              <button type="button" class="btn btn-primary" data-go="temas">
+              <button type="button" class="btn btn-primary" data-go="practicar">
+                Ir a Practicar
+              </button>
+              <button type="button" class="btn btn-secondary" data-go="temas">
                 Volver a Mis temas
               </button>
             </div>
